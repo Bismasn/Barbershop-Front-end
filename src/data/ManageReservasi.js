@@ -1,0 +1,51 @@
+// Data dummy fallback sesuai desain gambar
+const dummyData = [
+  {
+    id: 1,
+    customer_name: "Nita Wijaya",
+    booking_date: "Kamis 15 Oct | 10:00 AM",
+    service_name: "Signature Cut",
+    payment_status: "Paid",
+    status: "Completed",
+  },
+  {
+    id: 2,
+    customer_name: "Reza Rahadian",
+    booking_date: "Kamis 15 Oct | 11:30 AM",
+    service_name: "Coloring",
+    payment_status: "Paid",
+    status: "Completed",
+  },
+  {
+    id: 3,
+    customer_name: "Siska Kohl",
+    booking_date: "Kamis 15 Oct | 01:00 PM",
+    service_name: "Coloring Pastel",
+    payment_status: "Pending",
+    status: "Pending",
+  },
+  {
+    id: 4,
+    customer_name: "Jordan Rose",
+    booking_date: "Kamis 15 Oct | 03:00 PM",
+    service_name: "Hair Wash + Blow",
+    payment_status: "Pending",
+    status: "Pending",
+  },
+  {
+    id: 5,
+    customer_name: "Anton",
+    booking_date: "Jumat 16 Oct | 03:00 PM",
+    service_name: "Hair Wash + Blow",
+    payment_status: "Pending",
+    status: "Pending",
+  },
+  {
+    id: 6,
+    customer_name: "Rapli",
+    booking_date: "Jumat 16 Oct | 11:30 AM",
+    service_name: "Coloring",
+    payment_status: "Paid",
+    status: "Completed",
+  },
+];

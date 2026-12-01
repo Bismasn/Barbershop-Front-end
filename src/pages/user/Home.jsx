@@ -4,9 +4,11 @@ import ButtonConfirm from "../../components/ui/ButtonConfirm";
 import { Footer } from "../../components/common/Footer";
 import { HomeServiceCard } from "../../components/card/HomeServiceCard";
 import Navbar from "../../components/common/Navbar";
+import { testimonialsData } from "../../data/testimonialsData";
 
 // Terima prop onStart dari App.jsx
-function Home({ onNavigate, onLogin, testimonialsData }) {
+function Home({ onNavigate, onLogin }) {
+  const [dataTestimoni, setDataTestimoni] = useState(testimonialsData);
   return (
     // Background utama halaman
     <div className="min-h-screen bg-[#0D0D0D] text-white font-sans flex justify-center p-3 md:p-5 md:pt-0 relative">
@@ -51,8 +53,16 @@ function Home({ onNavigate, onLogin, testimonialsData }) {
 
         {/* SERVICES SECTION */}
         <section id="services" className="mb-24 scroll-mt-24">
-          <div className="flex justify-between items-end mb-6">
-            <h3 className="text-lg font-bold">Services</h3>
+          <div className="flex justify-between items-end mb-6 gap-5">
+            <div className="flex-1">
+              <h3 className="text-lg font-bold text-white mb-1">
+                Layanan Premium
+              </h3>
+              <p className="text-[10px] text-zinc-300 loading-relaxed">
+                Setiap potongan dirancang untuk memberikan hasil yang rapi,
+                nyaman, dan konsisten.
+              </p>
+            </div>
             <a
               href="#"
               className="text-[#D5A77A] text-[13px] font-semibold hover:underline"
@@ -96,7 +106,7 @@ crop&ixlib=rb-4.1.0"
           </p>
         </div>
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6 max-w-6xl mx-auto mb-20">
-          {testimonialsData.map((item) => (
+          {dataTestimoni?.map((item, index) => (
             <div
               key={item.id}
               className="bg-[#1A1A1A] p-6 rounded-3xl border border-white/5 flex flex-col justify-between"

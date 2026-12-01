@@ -1,15 +1,32 @@
-import React, { useState, useEffect, act } from "react";
+import React, { useState, useEffect } from "react";
+import { useParams, useNavigate } from "react-router-dom";
 import NavbarAdmin from "../../components/common/NavbarAdmin";
 import ManageServices from "./ManageServices";
-import Riwayat from "../../components/common/History";
+import Riwayat from "./AdminHistory";
 import { api } from "../../services/api";
 import ManageReservasi from "./ManageReservasi";
 
+// Pemetaan nama menu (sesuaikan key-nya dengan yang ada di NavbarAdmin) -> URL slug
+const SECTION_PATH = {
+  Dashboard: "dashboard",
+  Reservasi: "reservasi",
+  Riwayat: "riwayat",
+  Services: "services",
+};
+
 function AdminDashboard({ services, setServices, onLogout }) {
-  // --- PERBAIKAN 1: Tambahkan state isLoading ---
+  const { section } = useParams();
+  const navigateUrl = useNavigate();
   const [isLoading, setIsLoading] = useState(false);
   const [reservations, setReservations] = useState([]);
-  const [activeMenu, setActiveMenu] = useState("Dashboard");
+
+  const activeMenu =
+    Object.keys(SECTION_PATH).find((k) => SECTION_PATH[k] === section) ||
+    "Dashboard";
+
+  const navigate = (menu) =>
+    navigateUrl(`/admin/${SECTION_PATH[menu] || "dashboard"}`);
+
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
 
   // --- PERBAIKAN 2 & 3: Perbaiki typo setStats & set initial state ke Object ---
@@ -22,44 +39,14 @@ function AdminDashboard({ services, setServices, onLogout }) {
   const fetchDashboardData = async () => {
     try {
       setIsLoading(true);
+      const res = await api("/admin/dashboard");
+      const d = res?.data || {};
+      // data.today.reservations = daftar reservasi hari ini
+      setReservations(d.today?.reservations || []);
 
-      // Tembak API Admin Laravel
-      // const [resData, statsData] = await Promise.all([
-      //   api("/admin/reservations"),
-      //   api("/admin/stats"),
-      // ]);
-
-      // if (resData?.data) setReservations(resData.data);
-      // if (statsData?.data) {
-      //   setStats({
-      //     totalReservations: statsData.data.total_reservations || 0,
-      //     totalSales: statsData.data.total_sales || 0,
-      //   });
-      // }
-      const resData = await api("/admin/reservations");
-      // Catatan dari dokumen: Backend memakai paginasi Laravel, jadi array datanya
-      // biasanya ada di resData.data.data. Kita buat penanganan yang aman:
-      const daftarReservasi = resData?.data?.data || resData?.data || [];
-      setReservations(daftarReservasi);
-
-      // 2. HITUNG STATISTIK SECARA MANUAL (LOKAL)
-
-      // Ambil total dari response paginasi backend (kalau ada), atau pakai panjang array
-      const jumlahReservasi = resData?.data?.total || daftarReservasi.length;
-
-      // Hitung total penjualan dari reservasi yang sudah Paid / Completed
-      const hitungPenjualan = daftarReservasi.reduce((total, item) => {
-        if (item.payment_status === "Paid" || item.status === "Completed") {
-          // Jumlahkan field total_price dari backend
-          return total + (Number(item.total_price) || 0);
-        }
-        return total;
-      }, 0);
-
-      // 3. Masukkan hasil hitungan lokal ke dalam state stats
       setStats({
-        totalReservations: jumlahReservasi,
-        totalSales: hitungPenjualan,
+        totalReservations: d.total_reservations ?? 0,
+        totalSales: Number(d.total_sales) || 0,
       });
     } catch (error) {
       console.error("Gagal memuat data admin:", error.message);
@@ -79,7 +66,7 @@ function AdminDashboard({ services, setServices, onLogout }) {
       const newStatus =
         currentAction === "Konfirmasi" ? "Confirmed" : "Completed";
 
-      await api(`/admin/reservations/${id}/status`, {
+      await api(`/admin/reservations/`, {
         method: "PATCH",
         body: { status: newStatus },
       });
@@ -97,7 +84,7 @@ function AdminDashboard({ services, setServices, onLogout }) {
       {/* 1. Panggil Common NavbarAdmin */}
       <NavbarAdmin
         activeMenu={activeMenu}
-        onNavigate={(selectedMenu) => setActiveMenu(selectedMenu)}
+        onNavigate={navigate}
         onLogout={onLogout}
         isMobileMenuOpen={isMobileMenuOpen}
         setIsMobileMenuOpen={setIsMobileMenuOpen}
@@ -185,7 +172,10 @@ function AdminDashboard({ services, setServices, onLogout }) {
                 </div>
                 <div className="items-end justify-between">
                   <h2 className="text-4xl lg:text-5xl font-bold text-white mb-6">
-                    Rp {(stats?.totalSales || 0).toLocaleString("id-ID")}
+                    Rp{" "}
+                    {Number(stats?.totalSales || 0).toLocaleString("id-ID", {
+                      maximumFractionDigits: 0,
+                    })}
                   </h2>
                   <button className="bg-green-500/10 text-green-400 text-sm px-5 py-1.5 rounded-full font-bold hover:bg-green-500/20 transition-all border border-green-500/20 w-50">
                     Export Data
@@ -293,7 +283,10 @@ function AdminDashboard({ services, setServices, onLogout }) {
         )}
 
         {activeMenu === "Reservasi" && (
-          <ManageReservasi setIsMobileMenuOpen={setIsMobileMenuOpen} />
+          <ManageReservasi
+            stats={stats}
+            setIsMobileMenuOpen={setIsMobileMenuOpen}
+          />
         )}
 
         {activeMenu === "Services" && (
@@ -306,7 +299,7 @@ function AdminDashboard({ services, setServices, onLogout }) {
 
         {/* 2. Panggil di sini saat menu "Riwayat" aktif */}
         {activeMenu === "Riwayat" && (
-          <Riwayat setIsMobileMenuOpen={setIsMobileMenuOpen} />
+          <Riwayat stats={stats} setIsMobileMenuOpen={setIsMobileMenuOpen} />
         )}
       </main>
     </div>

@@ -1,0 +1,51 @@
+// Data dummy sesuai dengan desain di gambar
+const [historyData] = useState([
+  {
+    id: 1,
+    name: "Nita Wijaya",
+    date: "Kamis 15 Oct | 10:00 AM",
+    service: "Signature Cut",
+    paymentStatus: "Paid",
+    status: "Selesai",
+  },
+  {
+    id: 2,
+    name: "Reza Rahadian",
+    date: "Kamis 15 Oct | 11:30 AM",
+    service: "Coloring",
+    paymentStatus: "Paid",
+    status: "Selesai",
+  },
+  {
+    id: 3,
+    name: "Rapli",
+    date: "Jumat 16 Oct | 11:30 AM",
+    service: "Coloring",
+    paymentStatus: "Paid",
+    status: "Selesai",
+  },
+  {
+    id: 4,
+    name: "Wowo",
+    date: "Jumat 16 Oct | 10:00 AM",
+    service: "Signature Cut",
+    paymentStatus: "Paid",
+    status: "Selesai",
+  },
+  {
+    id: 5,
+    name: "Harianto",
+    date: "Sabtu 17 Oct | 11:30 AM",
+    service: "Coloring",
+    paymentStatus: "Paid",
+    status: "Selesai",
+  },
+  {
+    id: 6,
+    name: "Udin",
+    date: "Sabtu 17 Oct | 11:30 AM",
+    service: "Coloring",
+    paymentStatus: "Paid",
+    status: "Selesai",
+  },
+]);

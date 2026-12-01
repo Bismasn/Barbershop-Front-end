@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 
-export default function History({ setIsMobileMenuOpen }) {
+export default function History({ setIsMobileMenuOpen, stats }) {
   // Data dummy sesuai dengan desain di gambar
   const [historyData] = useState([
     {
@@ -85,11 +85,10 @@ export default function History({ setIsMobileMenuOpen }) {
             </span>
           </div>
         </div>
-
-        <h2 className="text-3xl font-extrabold text-white mb-4">
-          Rp 3.450.000
-        </h2>
-
+        Rp{" "}
+        {Number(stats?.totalSales || 0).toLocaleString("id-ID", {
+          maximumFractionDigits: 0,
+        })}
         <button className="bg-[#22C55E] hover:bg-[#16A34A] text-black font-bold text-xs px-4 py-2.5 rounded-xl transition-all cursor-pointer">
           Export Data
         </button>

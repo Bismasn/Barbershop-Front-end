@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { api } from "../../services/api";
-import SuccessModal from "../../components/modal/SuccessModal"; // Pastikan path impor sesuai
+import SuccessModal from "../../components/modal/SuccessModal";
 import { BackButton } from "../../components/ui/BackButton";
 
 function BookingDetail({

@@ -4,7 +4,7 @@ import { BackButton } from "../../components/ui/BackButton";
 import { PromoBanner } from "../../components/ui/PromoBanner";
 import ServiceCard from "../../components/card/ServiceCard";
 import StylistCard from "../../components/card/StylistCard";
-import { api } from "../../services/api"; // Pastikan path ini sesuai dengan lokasi helper api.js kamu
+import { api } from "../../services/api";
 
 function Reservasi({ onBack, services, onNavigate }) {
   const scrollRef = useRef(null);
@@ -178,9 +178,6 @@ function Reservasi({ onBack, services, onNavigate }) {
             {/* UPCOMING APPOINTMENT CARD SECTION */}
             {/* Panggil komponen dan masukkan data dinamis jika ada */}
             <UpcomingVisitCard
-              date="26 Oct 2026"
-              time="10:00"
-              price="Rp 35.000"
               onViewDetails={() => console.log("Buka modal detail")}
             />
           </div>

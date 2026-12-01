@@ -31,7 +31,6 @@ const generateDates = () => {
   }
   return dates;
 };
-
 const availableDates = generateDates();
 
 function Booking({ onBack, onProceed, service = {} }) {
@@ -46,9 +45,25 @@ function Booking({ onBack, onProceed, service = {} }) {
     const fetchSlots = async () => {
       setIsLoadingSlots(true);
       try {
-        const res = await api(`/slots?date=${selectedDate}`);
+        // const res = await api(`/slots?date=${selectedDate}`);
         // Asumsi data dari backend: { data: [ { time: '09:00:00', available: true, remaining: 1 }, ... ] }
-        setAvailableSlots(res.data || []);
+        // setAvailableSlots(res.data || []);
+        // Data statis pengganti respons dari API
+        const staticData = [
+          { time: "09:00:00", available: true, remaining: 2 },
+          { time: "10:00:00", available: false, remaining: 0 }, // slot penuh
+          { time: "11:00:00", available: true, remaining: 1 },
+          { time: "13:00:00", available: true, remaining: 3 },
+          { time: "14:00:00", available: false, remaining: 0 }, // slot penuh
+          { time: "15:00:00", available: true, remaining: 5 },
+          { time: "16:00:00", available: true, remaining: 5 },
+          { time: "17:00:00", available: true, remaining: 5 },
+          { time: "18:00:00", available: true, remaining: 5 },
+          { time: "19:00:00", available: true, remaining: 5 },
+          { time: "20:00:00", available: true, remaining: 5 },
+          { time: "21:00:00", available: true, remaining: 5 },
+        ];
+        setAvailableSlots(staticData);
       } catch (error) {
         console.error("Gagal mengambil jam", error);
         setAvailableSlots([]);

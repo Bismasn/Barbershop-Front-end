@@ -6,7 +6,7 @@ export default function UpComingVisitCard({
   duration = "30 min",
   serviceName = "Hair Wash and massage",
   serviceDesc = "Premium treatment with scalp massage and warm towel finish.",
-  price = "Rp 25.000",
+  price = "Rp 50.000",
   onViewDetails,
 }) {
   return (

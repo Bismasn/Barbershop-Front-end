@@ -2,9 +2,8 @@ import React, { useState, useEffect } from "react";
 import { api } from "../../services/api";
 import NavbarAdmin from "../../components/common/NavbarAdmin";
 
-export default function ManageReservasi({ setIsMobileMenuOpen }) {
+export default function ManageReservasi({ setIsMobileMenuOpen, stats }) {
   const [reservations, setReservations] = useState([]);
-  const [totalSales, setTotalSales] = useState(3450000);
   const [isLoading, setIsLoading] = useState(true);
 
   // Data dummy fallback sesuai desain gambar
@@ -85,8 +84,8 @@ export default function ManageReservasi({ setIsMobileMenuOpen }) {
   const handleAction = async (id, currentStatus) => {
     const newStatus = currentStatus === "Pending" ? "Confirmed" : "Completed";
     try {
-      await api(`/admin/reservations/${id}/status`, {
-        method: "PATCH",
+      await api(`/admin/reservations/${id}`, {
+        method: "PUT",
         body: { status: newStatus },
       });
       fetchReservations();
@@ -111,7 +110,7 @@ export default function ManageReservasi({ setIsMobileMenuOpen }) {
     <div className="space-y-6 w-full max-w-2xl mx-auto ">
       {/* 1. HEADER (Ditulis 1x saja, tombol kiri menyesuaikan tampilan) */}
       {/* 1. Panggil Common NavbarAdmin */}
-      <header className="Flex items-coenter justify-between w-full mb-8">
+      <header className="justify-between w-full mb-8">
         <div className="flex justify-between items-center mb-6">
           {/* Tombol Menu Mobile */}
           <button
@@ -144,7 +143,10 @@ export default function ManageReservasi({ setIsMobileMenuOpen }) {
         </div>
 
         <h2 className="text-3xl font-extrabold text-white mb-4">
-          Rp {totalSales.toLocaleString("id-ID")}
+          Rp{" "}
+          {Number(stats?.totalSales || 0).toLocaleString("id-ID", {
+            maximumFractionDigits: 0,
+          })}
         </h2>
 
         <button className="bg-[#22C55E] hover:bg-[#16A34A] text-black font-bold text-xs px-4 py-2.5 rounded-xl transition-all cursor-pointer">

@@ -7,56 +7,6 @@ export default function ManageReservasi({ setIsMobileMenuOpen, stats }) {
   const [isLoading, setIsLoading] = useState(true);
 
   // Data dummy fallback sesuai desain gambar
-  const dummyData = [
-    {
-      id: 1,
-      customer_name: "Nita Wijaya",
-      booking_date: "Kamis 15 Oct | 10:00 AM",
-      service_name: "Signature Cut",
-      payment_status: "Paid",
-      status: "Completed",
-    },
-    {
-      id: 2,
-      customer_name: "Reza Rahadian",
-      booking_date: "Kamis 15 Oct | 11:30 AM",
-      service_name: "Coloring",
-      payment_status: "Paid",
-      status: "Completed",
-    },
-    {
-      id: 3,
-      customer_name: "Siska Kohl",
-      booking_date: "Kamis 15 Oct | 01:00 PM",
-      service_name: "Coloring Pastel",
-      payment_status: "Pending",
-      status: "Pending",
-    },
-    {
-      id: 4,
-      customer_name: "Jordan Rose",
-      booking_date: "Kamis 15 Oct | 03:00 PM",
-      service_name: "Hair Wash + Blow",
-      payment_status: "Pending",
-      status: "Pending",
-    },
-    {
-      id: 5,
-      customer_name: "Anton",
-      booking_date: "Jumat 16 Oct | 03:00 PM",
-      service_name: "Hair Wash + Blow",
-      payment_status: "Pending",
-      status: "Pending",
-    },
-    {
-      id: 6,
-      customer_name: "Rapli",
-      booking_date: "Jumat 16 Oct | 11:30 AM",
-      service_name: "Coloring",
-      payment_status: "Paid",
-      status: "Completed",
-    },
-  ];
 
   const fetchReservations = async () => {
     try {
@@ -83,14 +33,26 @@ export default function ManageReservasi({ setIsMobileMenuOpen, stats }) {
 
   const handleAction = async (id, currentStatus) => {
     const newStatus = currentStatus === "Pending" ? "Confirmed" : "Completed";
+
     try {
+      // Backend nolak Completed selama payment_status belum Paid,
+      // jadi bayar dulu dan tunggu sampai benar-benar tersimpan.
+      if (newStatus === "Completed") {
+        await api(`/admin/reservations/${id}`, {
+          method: "PUT",
+          body: { payment_status: "Paid" },
+        });
+      }
+
       await api(`/admin/reservations/${id}`, {
         method: "PUT",
         body: { status: newStatus },
       });
+
       fetchReservations();
     } catch (error) {
-      // Update lokal jika backend terputus
+      console.error("Gagal update reservasi:", error.message);
+      // fallback lokal (mode offline / backend mati)
       setReservations((prev) =>
         prev.map((item) =>
           item.id === id
@@ -197,9 +159,8 @@ export default function ManageReservasi({ setIsMobileMenuOpen, stats }) {
                 {/* Tanggal & Jam */}
                 <p className="text-xs text-zinc-400">{item.booking_date}</p>
 
-                {/* Jenis Layanan */}
                 <p className="text-sm text-zinc-300 font-medium my-1">
-                  {item.service_name}
+                  {item.service_name || item.service?.name || "Services"}
                 </p>
 
                 {/* Footer Card: Status Bayar/Proses & Tombol Aksi */}

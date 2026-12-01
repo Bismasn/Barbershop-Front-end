@@ -1,15 +1,32 @@
 import React, { useState, useEffect } from "react";
+import { useParams, useNavigate } from "react-router-dom";
 import NavbarAdmin from "../../components/common/NavbarAdmin";
 import ManageServices from "./ManageServices";
-import Riwayat from "../../components/common/History";
+import Riwayat from "./AdminHistory";
 import { api } from "../../services/api";
 import ManageReservasi from "./ManageReservasi";
 
+// Pemetaan nama menu (sesuaikan key-nya dengan yang ada di NavbarAdmin) -> URL slug
+const SECTION_PATH = {
+  Dashboard: "dashboard",
+  Reservasi: "reservasi",
+  Riwayat: "riwayat",
+  Services: "services",
+};
+
 function AdminDashboard({ services, setServices, onLogout }) {
-  // --- PERBAIKAN 1: Tambahkan state isLoading ---
+  const { section } = useParams();
+  const navigateUrl = useNavigate();
   const [isLoading, setIsLoading] = useState(false);
   const [reservations, setReservations] = useState([]);
-  const [activeMenu, setActiveMenu] = useState("Dashboard");
+
+  const activeMenu =
+    Object.keys(SECTION_PATH).find((k) => SECTION_PATH[k] === section) ||
+    "Dashboard";
+
+  const navigate = (menu) =>
+    navigateUrl(`/admin/${SECTION_PATH[menu] || "dashboard"}`);
+
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
 
   // --- PERBAIKAN 2 & 3: Perbaiki typo setStats & set initial state ke Object ---
@@ -22,10 +39,8 @@ function AdminDashboard({ services, setServices, onLogout }) {
   const fetchDashboardData = async () => {
     try {
       setIsLoading(true);
-
       const res = await api("/admin/dashboard");
       const d = res?.data || {};
-
       // data.today.reservations = daftar reservasi hari ini
       setReservations(d.today?.reservations || []);
 
@@ -69,7 +84,7 @@ function AdminDashboard({ services, setServices, onLogout }) {
       {/* 1. Panggil Common NavbarAdmin */}
       <NavbarAdmin
         activeMenu={activeMenu}
-        onNavigate={(selectedMenu) => setActiveMenu(selectedMenu)}
+        onNavigate={navigate}
         onLogout={onLogout}
         isMobileMenuOpen={isMobileMenuOpen}
         setIsMobileMenuOpen={setIsMobileMenuOpen}

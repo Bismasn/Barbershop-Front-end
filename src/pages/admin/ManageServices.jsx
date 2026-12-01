@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from "react";
+import InputField from "../../components/ui/InputField";
 import { api } from "../../services/api";
 
 function ManageServices({ services, setServices, onOpenMobileMenu }) {
@@ -143,42 +144,40 @@ function ManageServices({ services, setServices, onOpenMobileMenu }) {
       {/* 2. TAMPILAN UTAMA (LIST SERVIS & MENU) */}
       {subView === "main" && (
         <div className="space-y-6">
-          <div className="bg-[#1A1A1A] p-5 rounded-3xl border border-white/5">
-            <h2 className="font-bold text-sm mb-4 text-zinc-200">
-              Daftar Layanan Tersedia
-            </h2>
-            <div className="space-y-3">
-              {services.map((item) => (
-                <div
-                  key={item.id}
-                  className="bg-[#242424] p-4 rounded-2xl flex justify-between items-center border border-white/5"
-                >
-                  <div>
-                    <h3 className="font-bold text-white text-sm flex items-center gap-2">
-                      {item.name}
-                      {item.badge && (
-                        <span className="text-[9px] bg-[#E7B481] text-black px-2 py-0.5 rounded-full font-bold uppercase tracking-wider">
-                          {item.badge}
-                        </span>
-                      )}
-                    </h3>
-                    <p className="text-xs text-zinc-400 mt-0.5">
-                      • {item.duration || "45 min"}
-                    </p>
-                    <p className="text-xs font-bold text-[#E7B481] mt-1">
-                      {item.price}
-                    </p>
-                  </div>
-                  <button
-                    onClick={() => handleOpenEditForm(item)}
-                    className="bg-zinc-700/50 hover:bg-zinc-700 text-zinc-300 px-4 py-1.5 rounded-lg text-xs font-bold transition-all border border-white/10 cursor-pointer"
-                  >
-                    Edit
-                  </button>
+          {services.map((item) => (
+            <div
+              key={item.id}
+              className="bg-[#242424] p-4 rounded-2xl border border-white/5 flex items-start justify-between gap-3"
+            >
+              <div className="min-w-0">
+                {/* Nama + Badge dalam satu baris, badge nggak pernah mengecil */}
+                <div className="flex items-center gap-2 flex-wrap">
+                  <h3 className="font-bold text-white text-sm truncate">
+                    {item.name}
+                  </h3>
+                  {item.badge && (
+                    <span className="shrink-0 whitespace-nowrap text-[9px] leading-none bg-[#E7B481] text-black px-2 py-1 rounded-full font-bold uppercase tracking-wider">
+                      {item.badge}
+                    </span>
+                  )}
                 </div>
-              ))}
+
+                <p className="text-xs text-zinc-400 mt-1">
+                  • {item.duration || "45 min"}
+                </p>
+                <p className="text-xs font-bold text-[#E7B481] mt-1">
+                  {item.price}
+                </p>
+              </div>
+
+              <button
+                onClick={() => handleOpenEditForm(item)}
+                className="shrink-0 bg-zinc-700/50 hover:bg-zinc-700 text-zinc-300 px-4 py-1.5 rounded-lg text-xs font-bold transition-all border border-white/10 cursor-pointer"
+              >
+                Edit
+              </button>
             </div>
-          </div>
+          ))}
 
           <div className="space-y-3">
             <button
@@ -198,7 +197,7 @@ function ManageServices({ services, setServices, onOpenMobileMenu }) {
               </span>
             </button>
 
-            <div className="bg-[#1A1A1A] p-5 rounded-2xl border border-white/5 flex justify-between items-center">
+            {/* <div className="bg-[#1A1A1A] p-5 rounded-2xl border border-white/5 flex justify-between items-center">
               <div>
                 <h3 className="font-bold text-white text-sm">
                   Notifikasi WhatsApp
@@ -220,7 +219,7 @@ function ManageServices({ services, setServices, onOpenMobileMenu }) {
                   }`}
                 />
               </button>
-            </div>
+            </div> */}
           </div>
         </div>
       )}
@@ -231,81 +230,64 @@ function ManageServices({ services, setServices, onOpenMobileMenu }) {
           onSubmit={handleSaveService}
           className="bg-[#1A1A1A] p-5 rounded-3xl border border-white/5 space-y-4"
         >
-          <div>
-            <label className="block text-xs text-zinc-400 mb-2">
-              Nama Servis / Paket Kombo
-            </label>
-            <input
-              type="text"
-              placeholder="Contoh: Paket Kombo (Cut + Spa)"
-              value={nameInput}
-              onChange={(e) => setNameInput(e.target.value)}
-              className="w-full bg-[#2A2A2A] text-white text-sm px-4 py-3 rounded-xl border border-white/5 focus:outline-none focus:border-[#E7B481]"
-            />
-          </div>
+          <InputField
+            label="Nama Servis / Paket Kombo"
+            name="name"
+            placeholder="Contoh: Paket Kombo (Cut + Spa)"
+            value={nameInput}
+            onChange={(e) => setNameInput(e.target.value)}
+          />
 
-          <div>
-            <label className="block text-xs text-zinc-400 mb-2">
-              Harga (Rp)
-            </label>
-            <input
-              type="number"
-              placeholder="Contoh: 85000"
-              value={priceInput}
-              onChange={(e) => setPriceInput(e.target.value)}
-              className="w-full bg-[#2A2A2A] text-white text-sm px-4 py-3 rounded-xl border border-white/5 focus:outline-none focus:border-[#E7B481]"
-            />
-          </div>
+          <InputField
+            label="Harga (Rp)"
+            name="price"
+            type="number"
+            placeholder="Contoh: 85000"
+            value={priceInput}
+            onChange={(e) => setPriceInput(e.target.value)}
+          />
 
-          <div>
-            <label className="block text-xs text-zinc-400 mb-2">
-              Durasi Waktu
-            </label>
-            <input
-              type="text"
-              placeholder="Contoh: 45 min"
-              value={durationInput}
-              onChange={(e) => setDurationInput(e.target.value)}
-              className="w-full bg-[#2A2A2A] text-white text-sm px-4 py-3 rounded-xl border border-white/5 focus:outline-none focus:border-[#E7B481]"
-            />
-          </div>
+          <InputField
+            label="Durasi Waktu"
+            name="duration"
+            placeholder="Contoh: 45 min"
+            value={durationInput}
+            onChange={(e) => setDurationInput(e.target.value)}
+          />
 
+          {/* Select ikon tetap seperti sebelumnya, tidak dipecah */}
           <div>
-            <label className="block text-xs text-zinc-400 mb-2">
-              Ikon (Pilih Ikon)
+            <label className="block text-[11px] font-semibold text-[#E7B481] uppercase tracking-wider mb-2">
+              Ikon
             </label>
-            <div className="relative">
-              <select
-                value={iconInput}
-                onChange={(e) => setIconInput(e.target.value)}
-                className="w-full bg-[#2A2A2A] text-white text-sm px-4 py-3.5 rounded-xl border border-white/5 focus:outline-none focus:border-[#E7B481] appearance-none cursor-pointer"
-              >
-                {iconOptions.map((opt) => (
-                  <option key={opt.value} value={opt.value}>
-                    {opt.label} ({opt.value})
-                  </option>
-                ))}
-              </select>
-              <div className="absolute inset-y-0 right-4 flex items-center pointer-events-none">
-                <span className="material-symbols-outlined text-zinc-400 !text-lg">
-                  expand_more
-                </span>
-              </div>
+            <div className="grid grid-cols-4 gap-2">
+              {iconOptions.map((opt) => (
+                <button
+                  type="button"
+                  key={opt.value}
+                  onClick={() => setIconInput(opt.value)}
+                  className={`flex flex-col items-center gap-1 py-3 rounded-xl border transition-all cursor-pointer ${
+                    iconInput === opt.value
+                      ? "border-[#E7B481] bg-[#E7B481]/10 text-[#E7B481]"
+                      : "border-white/5 bg-[#2A2A2A] text-zinc-400 hover:border-white/20"
+                  }`}
+                >
+                  <span className="material-symbols-outlined">{opt.value}</span>
+                  <span className="text-[10px] leading-tight text-center">
+                    {opt.label}
+                  </span>
+                </button>
+              ))}
             </div>
           </div>
 
-          <div>
-            <label className="block text-xs text-zinc-400 mb-2">
-              Badge (Opsional)
-            </label>
-            <input
-              type="text"
-              placeholder="Contoh: Best Seller"
-              value={badgeInput}
-              onChange={(e) => setBadgeInput(e.target.value)}
-              className="w-full bg-[#2A2A2A] text-white text-sm px-4 py-3 rounded-xl border border-white/5 focus:outline-none focus:border-[#E7B481]"
-            />
-          </div>
+          <InputField
+            label="Badge (Opsional)"
+            name="badge"
+            placeholder="Contoh: Best Seller"
+            value={badgeInput}
+            onChange={(e) => setBadgeInput(e.target.value)}
+          />
 
           <div className="flex gap-3 pt-2">
             {editingId && (

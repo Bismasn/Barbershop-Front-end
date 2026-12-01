@@ -1,4 +1,11 @@
 import React, { useState, useEffect } from "react";
+import {
+  Routes,
+  Route,
+  Navigate,
+  useNavigate,
+  useLocation,
+} from "react-router-dom";
 import { api } from "./services/api";
 import Home from "./pages/user/Home";
 import SignUpUser from "./pages/user/SignUpUser";
@@ -12,23 +19,24 @@ import ResetPassword from "./pages/user/ResetPassword";
 import { servicesData } from "./data/servicesData";
 
 function App() {
-  const [appMode, setAppMode] = useState("user");
+  const navigate = useNavigate();
+  const location = useLocation();
 
-  // Perbaikan 1: Pindahkan logika deteksi URL langsung ke state awal
-  const [currentPage, setCurrentPage] = useState(() => {
-    if (window.location.pathname.includes("/reset-password")) {
-      return "reset-password";
-    }
-    return "home";
-  });
-
+  const [userRole, setUserRole] = useState(null);
   const [isCheckingSession, setIsCheckingSession] = useState(true);
 
   const [selectedService, setSelectedService] = useState(null);
   const [bookingInfo, setBookingInfo] = useState(null);
   const [services, setServices] = useState([]);
 
-  // Perbaikan 2: Cek Sesi Login Otomatis tidak lagi membajak halaman reset
+  // Helper agar panggilan onNavigate("nama-halaman") lama tetap jalan
+  const handleNavigate = (page) => {
+    if (page === "home") return navigate("/");
+    if (page === "admin-dashboard") return navigate("/admin/dashboard");
+    return navigate(`/${page}`);
+  };
+
+  // 1. Cek Sesi Login Otomatis
   useEffect(() => {
     const checkSession = () => {
       const token = localStorage.getItem("token");
@@ -37,31 +45,43 @@ function App() {
       if (token && userString) {
         try {
           const user = JSON.parse(userString);
+          setUserRole(user.role);
+
           if (user.role === "admin") {
-            setAppMode("admin");
-            setCurrentPage("admin-dashboard");
+            if (!location.pathname.startsWith("/admin")) {
+              navigate("/admin/dashboard", { replace: true });
+            }
           } else {
-            setAppMode("user");
-            setCurrentPage("reservasi");
+            // Jika user sudah login tapi buka home/login/signup, arahkan ke reservasi
+            if (["/", "/login", "/signup"].includes(location.pathname)) {
+              navigate("/reservasi", { replace: true });
+            }
           }
         } catch (error) {
           console.error("Sesi tidak valid:", error);
           localStorage.removeItem("token");
           localStorage.removeItem("user");
-          // Jangan lempar ke home jika sedang di halaman reset
-          if (!window.location.pathname.includes("/reset-password")) {
-            setCurrentPage("home");
+          setUserRole(null);
+          if (!location.pathname.includes("/reset-password")) {
+            navigate("/", { replace: true });
           }
         }
       } else {
-        // Jangan lempar ke home jika sedang di halaman reset
-        if (!window.location.pathname.includes("/reset-password")) {
-          setCurrentPage("home");
+        setUserRole(null);
+        // Cegah akses ke halaman admin atau profil jika belum login
+        if (
+          location.pathname.startsWith("/admin") ||
+          location.pathname === "/profile"
+        ) {
+          navigate("/", { replace: true });
         }
       }
+
       setIsCheckingSession(false);
     };
+
     checkSession();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // 2. Fetch Data Services
@@ -82,8 +102,8 @@ function App() {
   const handleLogout = () => {
     localStorage.removeItem("token");
     localStorage.removeItem("user");
-    setAppMode("user");
-    setCurrentPage("home");
+    setUserRole(null);
+    navigate("/", { replace: true });
   };
 
   // Tampilan Loading saat Cek Sesi
@@ -97,106 +117,135 @@ function App() {
     );
   }
 
-  // ==========================================
-  // KONEKSI & RENDER TAMPILAN ADMIN
-  // ==========================================
-  if (appMode === "admin" || currentPage === "admin-dashboard") {
-    return (
-      <AdminDashboard
-        services={services}
-        setServices={setServices}
-        onLogout={handleLogout}
-      />
-    );
-  }
-
-  // ==========================================
-  // RENDER TAMPILAN USER
-  // ==========================================
   return (
-    <div>
-      {currentPage === "home" && (
-        <Home onNavigate={(page) => setCurrentPage(page)} />
-      )}
+    <Routes>
+      {/* ================= RUTE USER ================= */}
+      <Route
+        path="/"
+        element={
+          <Home
+            onNavigate={handleNavigate}
+            onLogin={() => navigate("/login")}
+          />
+        }
+      />
 
-      {currentPage === "login" && (
-        <Login
-          onBack={() => setCurrentPage("home")}
-          onNavigateToSignUp={() => setCurrentPage("signup")}
-          onLoginSuccess={(role) => {
-            if (role === "admin") {
-              setAppMode("admin");
-              setCurrentPage("admin-dashboard");
-            } else {
-              setAppMode("user");
-              setCurrentPage("reservasi");
-            }
-          }}
-        />
-      )}
+      <Route
+        path="/login"
+        element={
+          <Login
+            onBack={() => navigate("/")}
+            onNavigateToSignUp={() => navigate("/signup")}
+            onLoginSuccess={(role) => {
+              setUserRole(role);
+              if (role === "admin") {
+                navigate("/admin/dashboard");
+              } else {
+                navigate("/reservasi");
+              }
+            }}
+          />
+        }
+      />
 
-      {currentPage === "reset-password" && (
-        <ResetPassword
-          onDone={() => {
-            window.history.replaceState({}, "", "/"); // Hapus /reset-password dari URL
-            setCurrentPage("login"); // Arahkan ke login setelah sukses
-          }}
-        />
-      )}
+      <Route
+        path="/reset-password"
+        element={
+          <ResetPassword onDone={() => navigate("/login", { replace: true })} />
+        }
+      />
 
-      {currentPage === "signup" && (
-        <SignUpUser
-          onBack={() => setCurrentPage("home")}
-          onNavigateToLogin={() => setCurrentPage("login")}
-          onSignUpSuccess={() => {
-            setAppMode("user");
-            setCurrentPage("reservasi");
-          }}
-        />
-      )}
+      <Route
+        path="/signup"
+        element={
+          <SignUpUser
+            onBack={() => navigate("/")}
+            onNavigateToLogin={() => navigate("/login")}
+            onSignUpSuccess={() => {
+              setUserRole("user");
+              navigate("/reservasi");
+            }}
+          />
+        }
+      />
 
-      {currentPage === "profile" && (
-        <UserProfile
-          onBack={() => setCurrentPage("reservasi")}
-          onLogout={handleLogout}
-        />
-      )}
+      <Route
+        path="/profile"
+        element={
+          <UserProfile
+            onBack={() => navigate("/reservasi")}
+            onLogout={handleLogout}
+          />
+        }
+      />
 
-      {currentPage === "reservasi" && (
-        <Reservasi
-          services={services}
-          onBack={() => setCurrentPage("home")}
-          onNavigate={(page, serviceData) => {
-            setCurrentPage(page);
-            if (serviceData) setSelectedService(serviceData);
-          }}
-          onLogout={handleLogout}
-        />
-      )}
+      <Route
+        path="/reservasi"
+        element={
+          <Reservasi
+            services={services}
+            onBack={() => navigate("/")}
+            onNavigate={(page, serviceData) => {
+              if (serviceData) setSelectedService(serviceData);
+              handleNavigate(page);
+            }}
+            onLogout={handleLogout}
+          />
+        }
+      />
 
-      {currentPage === "booking" && (
-        <Booking
-          onBack={() => setCurrentPage("reservasi")}
-          service={selectedService}
-          onProceed={(data) => {
-            setBookingInfo(data);
-            setCurrentPage("booking-detail");
-          }}
-        />
-      )}
+      <Route
+        path="/booking"
+        element={
+          <Booking
+            onBack={() => navigate("/reservasi")}
+            service={selectedService}
+            onProceed={(data) => {
+              setBookingInfo(data);
+              navigate("/booking-detail");
+            }}
+          />
+        }
+      />
 
-      {currentPage === "booking-detail" && (
-        <BookingDetail
-          onBack={() => setCurrentPage("reservasi")}
-          service={selectedService}
-          bookingData={bookingInfo}
-          onConfirmSuccess={() => {
-            setCurrentPage("reservasi");
-            setSelectedService(null);
-          }}
-        />
-      )}
-    </div>
+      <Route
+        path="/booking-detail"
+        element={
+          <BookingDetail
+            onBack={() => navigate("/reservasi")}
+            service={selectedService}
+            bookingData={bookingInfo}
+            onConfirmSuccess={() => {
+              setSelectedService(null);
+              navigate("/reservasi");
+            }}
+          />
+        }
+      />
+
+      {/* ================= RUTE ADMIN ================= */}
+      <Route
+        path="/admin"
+        element={<Navigate to="/admin/dashboard" replace />}
+      />
+      <Route
+        path="/admin/:section"
+        element={
+          userRole === "admin" ? (
+            <AdminDashboard
+              services={services}
+              setServices={setServices}
+              onLogout={handleLogout}
+            />
+          ) : (
+            <Navigate to="/" replace />
+          )
+        }
+      />
+
+      {/* ================= FALLBACK URL ================= */}
+      <Route path="*" element={<Navigate to="/" replace />} />
+    </Routes>
   );
 }
 

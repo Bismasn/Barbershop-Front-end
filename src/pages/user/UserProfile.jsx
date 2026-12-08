@@ -2,7 +2,7 @@ import React, { useState, useEffect } from "react";
 import { api } from "../../services/api"; // Sesuaikan path jika berbeda
 import { BackButton } from "../../components/ui/BackButton";
 
-export function UserProfile({ onBack, onLogout }) {
+export function UserProfile({ onBack, onLogout, onViewDetails }) {
   const [userName, setUserName] = useState("User");
   const [userInitial, setUserInitial] = useState("U");
 
@@ -57,6 +57,15 @@ export function UserProfile({ onBack, onLogout }) {
     }
   };
 
+  // 3. Handler View details -> lempar objek reservasi ke App
+  const handleViewDetails = (item) => {
+    if (!onViewDetails) {
+      console.warn("onViewDetails belum di-wire di App.jsx");
+      return;
+    }
+    onViewDetails(item);
+  };
+
   // Helper pemformatan
   const formatRupiah = (angka) => {
     return new Intl.NumberFormat("id-ID", {
@@ -72,20 +81,37 @@ export function UserProfile({ onBack, onLogout }) {
 
   const reservationsList = Array.isArray(reservations) ? reservations : [];
 
-  // Filter logika berdasarkan tab yang aktif[cite: 27, 28]
+  // ponytail: backend nggak pernah nulis status "Completed", jadi diturunkan dari jadwal.
+  // Ceiling: reservasi Confirmed yang lewat & nggak dibayar ikut dianggap Completed.
+  // Upgrade: cron/endpoint yang benar-benar set status Completed kalau perlu akurat.
+  const isPastBooking = (item) => {
+    const raw = `${item.booking_date || ""}T${(item.booking_time || "00:00").slice(0, 5)}`;
+    const when = new Date(raw);
+    return !Number.isNaN(when.getTime()) && when < new Date();
+  };
+
+  const viewStatus = (item) => {
+    const st = item.status || "";
+    if (st === "Pending" || st === "Cancelled" || st === "Canceled") return st;
+    if (st === "Completed") return "Completed";
+    if (st === "Confirmed") return isPastBooking(item) ? "Completed" : st;
+    return st;
+  };
+
+  // Filter logika berdasarkan tab yang aktif
   const filteredBookings = reservationsList.filter((item) => {
     if (activeTab === "All bookings") return true;
-    if (activeTab === "Upcoming") return item.status === "Confirmed";
-    if (activeTab === "Completed") return item.status === "Completed";
-    if (activeTab === "Pending") return item.status === "Pending";
+    if (activeTab === "Upcoming") return viewStatus(item) === "Confirmed";
+    if (activeTab === "Completed") return viewStatus(item) === "Completed";
+    if (activeTab === "Pending") return viewStatus(item) === "Pending";
     return true;
   });
 
-  const tabs = ["All bookings", "Upcoming", "Completed", "Pending"];
+  const tabs = ["Semua bookings", "Berikutnya", "Selesai", "Menunggu"];
 
   return (
     <div className="min-h-screen bg-[#0A0A0A] text-white font-sans pb-10">
-      {/* HEADER[cite: 27, 28] */}
+      {/* HEADER */}
       <header className="w-full flex items-center justify-between p-6 lg:px-12 lg:py-8 max-w-7xl mx-auto">
         <div className="flex items-center gap-3">
           <div className="w-8 h-8 bg-[#E7B481] rounded-md flex items-center justify-center text-black font-bold text-sm">
@@ -99,17 +125,17 @@ export function UserProfile({ onBack, onLogout }) {
       </header>
 
       <main className="px-6 lg:px-12 max-w-7xl mx-auto flex flex-col gap-6 lg:gap-8">
-        {/* JUDUL HALAMAN[cite: 27, 28] */}
+        {/* JUDUL HALAMAN */}
         <div>
           <h1 className="text-3xl md:text-4xl font-bold mb-2">Profile</h1>
           <p className="text-sm text-zinc-400">
-            your account ready for your next visit.
+            Akun Anda siap untuk kunjungan berikutnya.
           </p>
         </div>
 
         {/* LAYOUT GRID UTAMA */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-          {/* KOLOM KIRI: KARTU PROFIL[cite: 27, 28] */}
+          {/* KOLOM KIRI: KARTU PROFIL */}
           <div className="lg:col-span-4 flex flex-col gap-4 items-center justify-center">
             <div className="w-full bg-[#1C1C1E] rounded-3xl p-6 md:p-8 border border-white/5 shadow-xl ">
               <div className="flex items-center justify-center">
@@ -121,7 +147,7 @@ export function UserProfile({ onBack, onLogout }) {
                 {userName}
               </h2>
               <p className="text-sm text-zinc-400 mb-8 text-center">
-                Member since 2026
+                Member sejak 2026
               </p>
 
               <div className="bg-[#0F0F0F] rounded-2xl p-4 border border-white/5 mb-6">
@@ -129,7 +155,6 @@ export function UserProfile({ onBack, onLogout }) {
                 <p className="text-sm font-medium">Akun pelanggan</p>
               </div>
 
-              {/* Tombol Logout (Tambahan agar fungsi onLogout tetap ada) */}
               <button
                 onClick={onLogout}
                 className="w-full bg-red-500/10 text-red-500 font-bold text-sm py-3.5 rounded-xl border border-red-500/20 hover:bg-red-500/20 transition-all cursor-pointer"
@@ -139,23 +164,20 @@ export function UserProfile({ onBack, onLogout }) {
             </div>
           </div>
 
-          {/* KOLOM KANAN: BOOKING HISTORY[cite: 27, 28] */}
+          {/* KOLOM KANAN: BOOKING HISTORY */}
           <div className="lg:col-span-8 flex flex-col gap-6">
-            {/* Header Booking History */}
             <div>
               <h2 className="text-2xl md:text-3xl font-bold mb-2">
                 Booking history
               </h2>
               <p className="text-sm text-zinc-400">
-                Review your past appointments, track upcoming visits, and manage
-                completed bookings from one place.
+                Lihat riwayat janji temu, pantau jadwal kunjungan mendatang, dan
+                kelola pesanan yang sudah selesai di satu tempat.
               </p>
             </div>
 
-            {/* Kotak Filter & Tab[cite: 27, 28] */}
             <div className="bg-[#1C1C1E] rounded-3xl p-6 border border-white/5 shadow-xl">
               <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6">
-                {/* Tabs */}
                 <div className="flex gap-2 overflow-x-auto scrollbar-hide pb-2 md:pb-0">
                   {tabs.map((tab) => (
                     <button
@@ -172,7 +194,6 @@ export function UserProfile({ onBack, onLogout }) {
                   ))}
                 </div>
 
-                {/* Counter */}
                 <div className="hidden md:block text-xs text-zinc-500">
                   {filteredBookings.length} entries
                 </div>
@@ -190,7 +211,7 @@ export function UserProfile({ onBack, onLogout }) {
                 Showing recent appointments for {userName}
               </p>
 
-              {/* LIST BOOKING CARDS[cite: 27, 28] */}
+              {/* LIST BOOKING CARDS */}
               <div className="flex flex-col gap-4">
                 {isLoading ? (
                   <p className="text-sm text-zinc-400 text-center py-8">
@@ -209,7 +230,9 @@ export function UserProfile({ onBack, onLogout }) {
                       <div className="flex items-start justify-between">
                         <div>
                           <h4 className="font-bold text-sm md:text-base mb-1 text-white">
-                            {item.service?.name || "Layanan"}
+                            {item.service?.name ||
+                              item.service_name ||
+                              "Layanan"}
                           </h4>
                           <p className="text-[11px] md:text-xs text-zinc-400">
                             {item.booking_date} •{" "}
@@ -219,38 +242,39 @@ export function UserProfile({ onBack, onLogout }) {
                             )}
                           </p>
                         </div>
-                        {item.status && (
+                        {viewStatus(item) && (
                           <span
                             className={`text-[10px] md:text-xs font-bold px-3 py-1.5 rounded-lg uppercase tracking-wider shrink-0 ${
-                              item.status === "Pending"
+                              viewStatus(item) === "Pending"
                                 ? "bg-[#E7B481] text-black"
-                                : item.status === "Confirmed"
+                                : viewStatus(item) === "Confirmed"
                                   ? "bg-green-500/20 text-green-400"
-                                  : item.status === "Completed"
+                                  : viewStatus(item) === "Completed"
                                     ? "bg-blue-500/20 text-blue-400"
                                     : "bg-red-500/20 text-red-400"
                             }`}
                           >
-                            {item.status}
+                            {viewStatus(item)}
                           </span>
                         )}
                       </div>
 
                       <div className="flex items-center gap-2 md:gap-3 mt-2">
-                        <button className="bg-[#E7B481] text-black text-xs font-bold px-4 py-2 md:px-5 md:py-2.5 rounded-xl hover:bg-[#D4A37A] transition-all flex-1 md:flex-none">
+                        <button
+                          onClick={() => handleViewDetails(item)}
+                          className="bg-[#E7B481] text-black text-xs font-bold px-4 py-2 md:px-5 md:py-2.5 rounded-xl hover:bg-[#D4A37A] transition-all flex-1 md:flex-none cursor-pointer"
+                        >
                           View details
                         </button>
 
-                        {(item.status === "Pending" ||
-                          item.status === "Confirmed") && (
-                          <>
-                            <button
-                              onClick={() => handleCancelReservation(item.id)}
-                              className="bg-transparent text-white text-xs font-bold px-4 py-2 md:px-5 md:py-2.5 rounded-xl border border-white/10 hover:bg-red-500/10 hover:text-red-400 hover:border-red-500/20 transition-all flex-1 md:flex-none"
-                            >
-                              Cancel
-                            </button>
-                          </>
+                        {(viewStatus(item) === "Pending" ||
+                          viewStatus(item) === "Confirmed") && (
+                          <button
+                            onClick={() => handleCancelReservation(item.id)}
+                            className="bg-transparent text-white text-xs font-bold px-4 py-2 md:px-5 md:py-2.5 rounded-xl border border-white/10 hover:bg-red-500/10 hover:text-red-400 hover:border-red-500/20 transition-all flex-1 md:flex-none cursor-pointer"
+                          >
+                            Cancel
+                          </button>
                         )}
                       </div>
                     </div>
@@ -258,12 +282,14 @@ export function UserProfile({ onBack, onLogout }) {
                 )}
               </div>
 
-              {/* View all history button */}
               <div className="flex items-center justify-between mt-6 pt-6 border-t border-white/5">
                 <p className="text-[10px] md:text-xs text-zinc-500">
                   Showing recent appointments
                 </p>
-                <button className="bg-transparent text-white text-xs font-bold px-4 py-2 md:px-5 md:py-2.5 rounded-xl border border-white/10 hover:bg-white/5 transition-all">
+                <button
+                  onClick={fetchMyReservations}
+                  className="bg-transparent text-white text-xs font-bold px-4 py-2 md:px-5 md:py-2.5 rounded-xl border border-white/10 hover:bg-white/5 transition-all cursor-pointer"
+                >
                   View all history
                 </button>
               </div>

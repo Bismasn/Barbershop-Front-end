@@ -32,14 +32,14 @@ export default function SignUpUser({
         BAGIAN KIRI (Desktop) / ATAS (Mobile) 
         Berisi Navbar (Desktop), Logo (Mobile), dan Form 
       */}
-      <div className="w-full md:w-1/2 flex flex-col p-6 md:p-12 min-h-screen">
+      <div className="w-full md:w flex flex-col p-6 md:p-12 min-h-screen">
         {/* Navbar - Hanya tampil di Desktop */}
-        <div className="hidden md:flex items-center gap-3 mb-10">
-          <div className="w-8 h-8 bg-[#E5B58C] rounded-md flex items-center justify-center text-black font-bold text-sm">
+        <div className="flex items-center gap-2">
+          <div className="w-8 h-8 bg-[#F2C299] rounded-lg flex items-center justify-center font-black text-[#121212] text-xs">
             BS
           </div>
-          <span className="font-bold text-sm tracking-wider uppercase">
-            Barbershop
+          <span className="font-extrabold text-sm tracking-wider text-white">
+            BARBERSHOP
           </span>
         </div>
 
@@ -53,10 +53,6 @@ export default function SignUpUser({
         {/* Area Formulir - Rata tengah secara vertikal */}
         <div className="flex-1 flex flex-col justify-center w-full max-w-md mx-auto">
           <div className="bg-[#1A1A1A] p-6 md:p-8 rounded-3xl border border-white/5 shadow-2xl">
-            <div className="inline-block px-3 py-1 mb-4 rounded-full border border-[#E5B58C]/20 bg-[#E5B58C]/5 text-[#E5B58C] text-xs font-medium">
-              Premium Barbershop
-            </div>
-
             <h1 className="text-2xl font-bold mb-2">Daftar Akun</h1>
             <p className="text-sm text-zinc-400 mb-6 leading-relaxed">
               Buat akun untuk memesan kursi favoritmu, menyimpan layanan, dan

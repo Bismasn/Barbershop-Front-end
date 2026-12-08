@@ -1,4 +1,4 @@
-export function BackButton({ onClick, className = "w-full relative z-50" }) {
+export function BackButton({ onClick, className = "relative z-50" }) {
   return (
     <div className={className}>
       <button

@@ -13,6 +13,7 @@ import Login from "./pages/user/Login";
 import UserProfile from "./pages/user/UserProfile";
 import Reservasi from "./pages/user/Reservasi";
 import Booking from "./pages/user/Booking";
+// import PaymentQris from "./pages/user/PaymentGateway";
 import BookingDetail from "./pages/user/BookingDetail";
 import AdminDashboard from "./pages/admin/AdminDashboard";
 import ResetPassword from "./pages/user/ResetPassword";
@@ -28,6 +29,7 @@ function App() {
   const [selectedService, setSelectedService] = useState(null);
   const [bookingInfo, setBookingInfo] = useState(null);
   const [services, setServices] = useState([]);
+  const [activeReservationId, setActiveReservationId] = useState(null);
 
   // Helper agar panggilan onNavigate("nama-halaman") lama tetap jalan
   const handleNavigate = (page) => {
@@ -173,8 +175,27 @@ function App() {
         path="/profile"
         element={
           <UserProfile
-            onBack={() => navigate("/reservasi")}
-            onLogout={handleLogout}
+            onBack={() => navigate(-1)}
+            onLogout={() => {
+              localStorage.removeItem("token");
+              localStorage.removeItem("user");
+              navigate("/login");
+            }}
+            onViewDetails={(item) => {
+              setSelectedService({
+                id: item.service_id ?? item.service?.id,
+                name: item.service?.name || item.service_name || "Layanan",
+                price: item.total_price ?? item.service?.price ?? 0,
+                duration_minutes: item.service?.duration_minutes ?? 30,
+              });
+              setBookingInfo({
+                date: item.booking_date,
+                time: (item.booking_time || "").slice(0, 5),
+                notes: item.notes || "",
+              });
+              setActiveReservationId(item.id);
+              navigate("/booking-detail");
+            }}
           />
         }
       />
@@ -212,12 +233,24 @@ function App() {
         path="/booking-detail"
         element={
           <BookingDetail
-            onBack={() => navigate("/reservasi")}
+            initialReservationId={activeReservationId}
             service={selectedService}
             bookingData={bookingInfo}
+            onBack={() => {
+              setActiveReservationId(null);
+              navigate(-1);
+            }}
             onConfirmSuccess={() => {
+              setActiveReservationId(null);
               setSelectedService(null);
+              setBookingInfo(null);
               navigate("/reservasi");
+            }}
+            onGoToHistory={() => {
+              setActiveReservationId(null);
+              setSelectedService(null);
+              setBookingInfo(null);
+              navigate("/Profile");
             }}
           />
         }

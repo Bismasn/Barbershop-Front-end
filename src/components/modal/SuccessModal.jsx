@@ -21,6 +21,11 @@ export default function SuccessModal({ isOpen, data, onDashboard, onHistory }) {
           Pembayaran berhasil dan reservasi Anda telah dikonfirmasi. Cek Email
           Anda
         </p>
+        <div className="bg-emerald-500/10 border border-emerald-500/20 rounded-xl px-3.5 py-2.5 text-center">
+          <p className="text-xs text-emerald-400 font-medium">
+            Nota sudah dikirim ke email kamu.
+          </p>
+        </div>
 
         {/* Rincian Data Reservasi */}
         <div className="w-full bg-[#121212] border border-zinc-800 rounded-xl p-4 flex flex-col gap-3 mb-6">

@@ -78,6 +78,8 @@ function BookingDetail({
   const isExpired =
     !isPaid && (payment?.is_expired === true || DEAD_STATUS.includes(txStatus));
   const hasPayment = Boolean(payment);
+  const isCancelled =
+    reservation?.status === "Cancelled" || reservation?.status === "Canceled";
 
   // 0. Guard: kalau sudah ada reservasi pending untuk service+tanggal yang sama,
   //    jangan bikin reservasi baru - pakai yang lama (cegah double booking).
@@ -154,7 +156,8 @@ function BookingDetail({
   // 2. Polling tiap 4 detik. Tiap 6x (~24s) pakai ?refresh=1 supaya backend
   //    ikut menanyakan Midtrans (penyelamat kalau webhook lokal belum jalan).
   useEffect(() => {
-    if (!reservationId || !hasPayment || isPaid || isExpired) return;
+    if (!reservationId || !hasPayment || isPaid || isExpired || isCancelled)
+      return;
     const timer = setInterval(async () => {
       pollTickRef.current += 1;
       const useRefresh = pollTickRef.current % 6 === 0;
@@ -170,7 +173,7 @@ function BookingDetail({
       }
     }, 4000);
     return () => clearInterval(timer);
-  }, [reservationId, hasPayment, isPaid, isExpired]);
+  }, [reservationId, hasPayment, isPaid, isExpired, isCancelled]);
 
   // 3. Detak lokal untuk countdown ke expiry_time.
   useEffect(() => {
@@ -222,6 +225,10 @@ function BookingDetail({
 
   // POST /payments/qris (bikin reservasi dulu kalau belum ada).
   const startQris = async () => {
+    if (isCancelled) {
+      setErrorMsg("Reservasi ini sudah dibatalkan. Buat reservasi baru.");
+      return;
+    }
     if (isMissing) {
       setErrorMsg(
         "Data booking hilang. Balik ke daftar layanan dan pilih jadwal lagi.",
@@ -311,6 +318,7 @@ function BookingDetail({
 
   const buttonLabel = () => {
     if (isLoading) return "Processing...";
+    if (isCancelled) return "Reservasi dibatalkan";
     if (paymentMethod === "CASH") return "Confirm payment";
     if (isPaid) return "Lihat Reservasi";
     if (isExpired) return "Buat QR Baru";
@@ -320,9 +328,11 @@ function BookingDetail({
 
   const buttonDisabled =
     isLoading ||
+    isCancelled ||
     (paymentMethod === "QRIS" && hasPayment && !isPaid && !isExpired);
 
   const statusLabel = () => {
+    if (isCancelled) return "Cancelled";
     if (paymentMethod === "CASH") return "Ready";
     if (isPaid) return "Paid";
     if (isExpired) return "Expired";
@@ -579,7 +589,7 @@ function BookingDetail({
                       </span>
                     </div>
 
-                    {/* Belum ada QR */}
+                    {/* 1. Belum ada QR */}
                     {!hasPayment && !isPaid && (
                       <div className="flex flex-col items-center py-6 gap-2 text-center">
                         <div className="w-14 h-14 rounded-2xl bg-[#27272a] flex items-center justify-center">
@@ -587,17 +597,18 @@ function BookingDetail({
                             qr_code_2
                           </span>
                         </div>
-                        <p className="text-[11px] text-zinc-400 leading-relaxed max-w-[220px]">
+                        <p className="text-[11px] text-zinc-400 leading-relaxed max-w-[240px]">
                           QR dibuat otomatis setelah kamu menekan{" "}
                           <span className="text-zinc-200 font-semibold">
                             Confirm payment
                           </span>
-                          . Masa berlaku 5 menit.
+                          . Masa berlaku 15 menit. Nota akan dikirim ke email
+                          setelah pembayaran berhasil.
                         </p>
                       </div>
                     )}
 
-                    {/* Sudah lunas */}
+                    {/* 2. Sudah lunas */}
                     {isPaid && (
                       <div className="flex flex-col items-center py-6 gap-2 text-center">
                         <div className="w-14 h-14 rounded-full bg-emerald-500/15 flex items-center justify-center">
@@ -608,14 +619,40 @@ function BookingDetail({
                         <p className="text-sm font-bold text-emerald-400">
                           Pembayaran diterima
                         </p>
+                        <p className="text-xs text-zinc-300 max-w-[240px]">
+                          Pembayaran berhasil, nota sudah dikirim ke email kamu.
+                        </p>
                         <p className="text-[11px] text-zinc-400 font-mono">
                           {payment?.order_id || "-"}
                         </p>
                       </div>
                     )}
 
+                    {/* Dibatalkan */}
+                    {isCancelled && (
+                      <div className="flex flex-col items-center py-6 gap-2 text-center">
+                        <div className="w-14 h-14 rounded-full bg-red-500/15 flex items-center justify-center">
+                          <span className="material-symbols-outlined text-red-400 !text-2xl">
+                            block
+                          </span>
+                        </div>
+                        <p className="text-sm font-bold text-red-400">
+                          Reservasi dibatalkan
+                        </p>
+                        {reservation?.cancellation_reason && (
+                          <p className="text-[11px] text-zinc-400 max-w-[240px]">
+                            Alasan: {reservation.cancellation_reason}
+                          </p>
+                        )}
+                        <p className="text-[11px] text-zinc-500 max-w-[240px]">
+                          QR lama tidak bisa dipakai. Buat reservasi baru dari
+                          daftar layanan.
+                        </p>
+                      </div>
+                    )}
+
                     {/* QR aktif */}
-                    {hasPayment && !isPaid && !isExpired && (
+                    {hasPayment && !isPaid && !isExpired && !isCancelled && (
                       <div className="flex flex-col items-center py-2">
                         <div className="bg-white p-3 rounded-2xl shadow-lg border-2 border-zinc-200">
                           {payment?.qr_url ? (
@@ -712,9 +749,9 @@ function BookingDetail({
                   <p className="text-xs text-zinc-400 leading-relaxed">
                     {paymentMethod === "QRIS"
                       ? isPaid
-                        ? "Pembayaran sudah diterima. Reservasi otomatis berstatus Confirmed."
-                        : `Scan QRIS lalu tunggu konfirmasi otomatis. Pembayaran untuk ${user.name}'s appointment.`
-                      : "Bayar di kasir Barbershop saat waktu booking tiba."}
+                        ? "Pembayaran berhasil, nota sudah dikirim ke email kamu. Reservasi otomatis berstatus Confirmed."
+                        : "Scan QRIS lalu tunggu konfirmasi otomatis. Nota akan dikirim ke email setelah pembayaran berhasil."
+                      : "Bayar di kasir Barbershop saat waktu booking tiba. Nota akan langsung dikirim ke email kamu setelah konfirmasi."}
                   </p>
                 </div>
 

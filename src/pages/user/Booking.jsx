@@ -1,9 +1,39 @@
-import React, { useState, useEffect } from "react";
-import { api } from "../../services/api"; // Sesuaikan path ini dengan struktur foldermu
+import React, { useState, useEffect, useMemo } from "react";
+import { api } from "../../services/api";
 import OrderSummaryCard from "../../components/card/OrderSummaryCard";
 import { BackButton } from "../../components/ui/BackButton";
 
-// 1. Fungsi generateDates diperbarui untuk menghasilkan format "Tue", "20", "Oct 2026"
+// Helper format YYYY-MM-DD sesuai waktu lokal (menghindari selisih jam UTC)
+const formatLocalDate = (dateObj) => {
+  const year = dateObj.getFullYear();
+  const month = String(dateObj.getMonth() + 1).padStart(2, "0");
+  const day = String(dateObj.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+};
+
+// Cek apakah jam slot sudah lewat jika tanggal yang dipilih adalah hari ini
+const isTimePassed = (dateStr, timeStr) => {
+  if (!dateStr || !timeStr) return false;
+
+  const now = new Date();
+  const todayStr = formatLocalDate(now);
+
+  if (dateStr !== todayStr) return false;
+
+  const [hour, minute] = timeStr.split(":").map(Number);
+  const slotTime = new Date(
+    now.getFullYear(),
+    now.getMonth(),
+    now.getDate(),
+    hour,
+    minute,
+    0,
+  );
+
+  return slotTime <= now;
+};
+
+// Generate 12 hari ke depan mulai dari hari ini
 const generateDates = () => {
   const dates = [];
   const today = new Date();
@@ -12,9 +42,7 @@ const generateDates = () => {
     const nextDate = new Date(today);
     nextDate.setDate(today.getDate() + i);
 
-    const apiDate = nextDate.toISOString().split("T")[0];
-
-    // Gunakan format bahasa Inggris untuk menyamai desain ("Tue", "Oct")
+    const apiDate = formatLocalDate(nextDate);
     const dayName = nextDate.toLocaleDateString("en-US", { weekday: "short" });
     const dateNum = nextDate.toLocaleDateString("en-US", { day: "numeric" });
     const monthYear = nextDate.toLocaleDateString("en-US", {
@@ -31,39 +59,23 @@ const generateDates = () => {
   }
   return dates;
 };
-const availableDates = generateDates();
 
 function Booking({ onBack, onProceed, service = {} }) {
+  const availableDates = useMemo(() => generateDates(), []);
+
   const [selectedDate, setSelectedDate] = useState(availableDates[0].apiDate);
   const [selectedTime, setSelectedTime] = useState("");
   const [availableSlots, setAvailableSlots] = useState([]);
   const [isLoadingSlots, setIsLoadingSlots] = useState(false);
   const [notes, setNotes] = useState("");
 
-  // 2. Fetch data jam dari API setiap kali tanggal berubah
+  // Fetch data jam dari API setiap kali tanggal berubah
   useEffect(() => {
     const fetchSlots = async () => {
       setIsLoadingSlots(true);
       try {
         const res = await api(`/slots?date=${selectedDate}`);
-        // Asumsi data dari backend: { data: [ { time: '09:00:00', available: true, remaining: 1 }, ... ] }
         setAvailableSlots(res.data || []);
-        // Data statis pengganti respons dari API
-        // const staticData = [
-        //   { time: "09:00:00", available: true, remaining: 2 },
-        //   { time: "10:00:00", available: false, remaining: 0 }, // slot penuh
-        //   { time: "11:00:00", available: true, remaining: 1 },
-        //   { time: "13:00:00", available: true, remaining: 3 },
-        //   { time: "14:00:00", available: false, remaining: 0 }, // slot penuh
-        //   { time: "15:00:00", available: true, remaining: 5 },
-        //   { time: "16:00:00", available: true, remaining: 5 },
-        //   { time: "17:00:00", available: true, remaining: 5 },
-        //   { time: "18:00:00", available: true, remaining: 5 },
-        //   { time: "19:00:00", available: true, remaining: 5 },
-        //   { time: "20:00:00", available: true, remaining: 5 },
-        //   { time: "21:00:00", available: true, remaining: 5 },
-        // ];
-        // setAvailableSlots(staticData);
       } catch (error) {
         console.error("Gagal mengambil jam", error);
         setAvailableSlots([]);
@@ -79,8 +91,8 @@ function Booking({ onBack, onProceed, service = {} }) {
   }, [selectedDate]);
 
   const handleOrder = () => {
-    if (!selectedTime) {
-      alert("Silakan pilih jam yang tersedia terlebih dahulu!");
+    if (!selectedTime || isTimePassed(selectedDate, selectedTime)) {
+      alert("Silakan pilih jam yang masih tersedia terlebih dahulu!");
       return;
     }
 
@@ -95,21 +107,6 @@ function Booking({ onBack, onProceed, service = {} }) {
     }
   };
 
-  // Helper pemformatan harga
-  const formatRupiah = (angka) => {
-    return new Intl.NumberFormat("id-ID", {
-      style: "currency",
-      currency: "IDR",
-      maximumFractionDigits: 0,
-    }).format(angka || 0);
-  };
-
-  // Helper untuk memformat tampilan tanggal berjalan di detail mobile
-  const getSelectedDateDisplay = () => {
-    const found = availableDates.find((d) => d.apiDate === selectedDate);
-    return found ? `${found.dateNum} ${found.monthYear}` : selectedDate;
-  };
-
   return (
     <div className="min-h-screen bg-[#0A0A0A] text-white font-sans pb-10">
       {/* 1. HEADER (Logo & Tombol Kembali) */}
@@ -122,7 +119,6 @@ function Booking({ onBack, onProceed, service = {} }) {
             Barbershop
           </span>
         </div>
-        {/* Tombol Kembali */}
         <BackButton onClick={onBack} className="w-auto" />
       </header>
 
@@ -184,6 +180,8 @@ function Booking({ onBack, onProceed, service = {} }) {
                 <div className="grid grid-cols-3 md:grid-cols-4 gap-3">
                   {availableSlots.map((slot) => {
                     const isFull = !slot.available || slot.remaining <= 0;
+                    const isPast = isTimePassed(selectedDate, slot.time);
+                    const isDisabled = isFull || isPast;
                     const isSelected = selectedTime === slot.time;
 
                     // Potong detik dari backend (misal "09:00:00" -> "09:00")
@@ -193,14 +191,16 @@ function Booking({ onBack, onProceed, service = {} }) {
                       <button
                         key={slot.time}
                         type="button"
-                        disabled={isFull}
+                        disabled={isDisabled}
                         onClick={() => setSelectedTime(slot.time)}
                         className={`py-3.5 rounded-xl text-xs font-bold transition-all border ${
-                          isFull
-                            ? "bg-transparent border-white/5 text-zinc-700 cursor-not-allowed"
+                          isDisabled
+                            ? `bg-transparent border-white/5 text-zinc-700 cursor-not-allowed ${
+                                isPast ? "line-through" : ""
+                              }`
                             : isSelected
-                              ? "bg-[#E7B481] text-black border-[#E7B481] shadow-md scale-105"
-                              : "bg-transparent border-white/10 text-zinc-300 hover:border-white/30"
+                              ? "bg-[#E7B481] text-black border-[#E7B481] shadow-md scale-105 cursor-pointer"
+                              : "bg-transparent border-white/10 text-zinc-300 hover:border-white/30 cursor-pointer"
                         }`}
                       >
                         {displayTime}
@@ -228,6 +228,7 @@ function Booking({ onBack, onProceed, service = {} }) {
 
             {/* TOMBOL CONTINUE */}
             <button
+              type="button"
               onClick={handleOrder}
               className="w-full bg-[#E7B481] text-black font-bold text-sm py-4 rounded-xl hover:bg-[#D4A37A] transition-all cursor-pointer"
             >

@@ -45,7 +45,7 @@ export function Navbar({ onNavigate, onLogin }) {
       {/* 1. LOGO */}
       <div className="flex items-center gap-3">
         <div className="w-10 h-10 bg-[#E7B481] rounded-full flex items-center justify-center font-bold text-black text-xl">
-          B
+          BS
         </div>
         <button
           onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}

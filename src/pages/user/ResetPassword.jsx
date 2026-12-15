@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import { api } from "../../services/api"; // Sesuaikan lokasi helper API-mu
+import ButtonConfirm from "../../components/ui/ButtonConfirm";
 
 export default function ResetPassword({ onDone }) {
   const params = new URLSearchParams(window.location.search);
@@ -63,13 +64,13 @@ export default function ResetPassword({ onDone }) {
         />
         {error && <p className="text-xs text-red-400">{error}</p>}
 
-        <button
+        <ButtonSubmit
           type="submit"
           disabled={loading}
-          className="w-full bg-[#E7B481] text-black font-bold py-4 rounded-xl uppercase tracking-wider text-sm disabled:opacity-60"
+          className="w-full py-4 uppercase tracking-wider text-sm"
         >
           {loading ? "Menyimpan..." : "Simpan Password Baru"}
-        </button>
+        </ButtonSubmit>
       </form>
     </div>
   );

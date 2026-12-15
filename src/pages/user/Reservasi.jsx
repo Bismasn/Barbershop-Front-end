@@ -1,71 +1,21 @@
-import React, { useState, useEffect, useRef } from "react";
+import React from "react";
 import UpcomingVisitCard from "../../components/card/UpComingVisitCard";
 import { BackButton } from "../../components/ui/BackButton";
 import { PromoBanner } from "../../components/ui/PromoBanner";
 import ServiceCard from "../../components/card/ServiceCard";
 import StylistCard from "../../components/card/StylistCard";
-import { api } from "../../services/api";
+import { useReservasi } from "../../hooks/useReservasi";
 
 function Reservasi({ onBack, services, onNavigate }) {
-  const scrollRef = useRef(null);
-
-  // State baru untuk menampung data reservasi dari API
-  const [upcomingVisit, setUpcomingVisit] = useState(null);
-  const [isLoadingVisit, setIsLoadingVisit] = useState(true);
-
-  useEffect(() => {
-    // 2. Logika memanggil API untuk Upcoming Appointment[cite: 7]
-    const fetchUpcomingVisit = async () => {
-      try {
-        setIsLoadingVisit(true);
-        const res = await api("/my-reservations");
-        const daftarReservasi = res?.data?.data || [];
-
-        // Cari status yang belum selesai (Pending atau Confirmed)[cite: 7]
-        const reservasiAktif = daftarReservasi.find(
-          (item) => item.status === "Pending" || item.status === "Confirmed",
-        );
-
-        setUpcomingVisit(reservasiAktif || null);
-      } catch (error) {
-        console.error("Gagal mengambil data reservasi aktif:", error);
-      } finally {
-        setIsLoadingVisit(false);
-      }
-    };
-
-    fetchUpcomingVisit();
-  }, []);
-
-  let isDown = false;
-  let startX;
-  let scrollLeft;
-
-  //fungsi hidden Scroll
-  const handleMouseDown = (e) => {
-    isDown = true;
-    scrollRef.current.classList.add("cursor-grabbing");
-    startX = e.pageX - scrollRef.current.offsetLeft;
-    scrollLeft = scrollRef.current.scrollLeft;
-  };
-
-  const handleMouseLeave = () => {
-    isDown = false;
-    scrollRef.current.classList.remove("cursor-grabbing");
-  };
-
-  const handleMouseUp = () => {
-    isDown = false;
-    scrollRef.current.classList.remove("cursor-grabbing");
-  };
-
-  const handleMouseMove = (e) => {
-    if (!isDown) return;
-    e.preventDefault();
-    const x = e.pageX - scrollRef.current.offsetLeft;
-    const walk = (x - startX) * 2; // Angka 2 mengatur kecepatan geser
-    scrollRef.current.scrollLeft = scrollLeft - walk;
-  };
+  const {
+    scrollRef,
+    upcomingVisit,
+    isLoadingVisit,
+    handleMouseDown,
+    handleMouseLeave,
+    handleMouseUp,
+    handleMouseMove,
+  } = useReservasi();
 
   return (
     <div className="min-h-screen bg-[#0D0D0D] text-white font-sans p-4 px-6 md:p-6 flex justify-center overflow-x-hidden overflow-y-auto">
@@ -174,7 +124,6 @@ function Reservasi({ onBack, services, onNavigate }) {
                 </div>
               </div>
             </div>
-
             {/* UPCOMING APPOINTMENT CARD SECTION */}
             {/* Panggil komponen dan masukkan data dinamis jika ada */}
             <UpcomingVisitCard

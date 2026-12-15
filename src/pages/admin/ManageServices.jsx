@@ -2,9 +2,10 @@ import React, { useState, useEffect } from "react";
 import InputField from "../../components/ui/InputField";
 import { api } from "../../services/api";
 
-function ManageServices({ services, setServices, onOpenMobileMenu }) {
+function ManageServices({ services = [], setServices, onOpenMobileMenu }) {
   const [subView, setSubView] = useState("main"); // "main" | "form"
   const [editingId, setEditingId] = useState(null);
+  const [isSaving, setIsSaving] = useState(false);
 
   // Form states
   const [nameInput, setNameInput] = useState("");
@@ -12,9 +13,7 @@ function ManageServices({ services, setServices, onOpenMobileMenu }) {
   const [durationInput, setDurationInput] = useState("");
   const [iconInput, setIconInput] = useState("content_cut");
   const [badgeInput, setBadgeInput] = useState("");
-  const [waNotif, setWaNotif] = useState(true);
 
-  // Daftar pilihan ikon
   const iconOptions = [
     { label: "Gunting", value: "content_cut" },
     { label: "Spa / Teratai", value: "spa" },
@@ -26,20 +25,31 @@ function ManageServices({ services, setServices, onOpenMobileMenu }) {
     { label: "Kilau / Premium", value: "auto_awesome" },
   ];
 
-  //Ambil data dari database
+  // Ambil daftar layanan terbaru dari database
+  const fetchServices = async () => {
+    try {
+      const response = await api("/services");
+      const list = response?.data?.data || response?.data || response;
+      setServices(Array.isArray(list) ? list : []);
+    } catch (error) {
+      console.error("Gagal ambil data dari DB:", error);
+    }
+  };
+
   useEffect(() => {
-    const fetchServices = async () => {
-      try {
-        const response = await api("/services");
-        setServices(response.data || response);
-      } catch (error) {
-        console.error("Gagal Ambil data dari DB:", error);
-      }
-    };
     fetchServices();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Helper Reset
+  const formatRupiah = (val) => {
+    if (typeof val === "string" && val.includes("Rp")) return val;
+    return new Intl.NumberFormat("id-ID", {
+      style: "currency",
+      currency: "IDR",
+      maximumFractionDigits: 0,
+    }).format(Number(val) || 0);
+  };
+
   const resetForm = () => {
     setNameInput("");
     setPriceInput("");
@@ -56,11 +66,12 @@ function ManageServices({ services, setServices, onOpenMobileMenu }) {
 
   const handleOpenEditForm = (service) => {
     setEditingId(service.id);
-    setNameInput(service.name);
+    setNameInput(service.name || "");
     setPriceInput(
       service.price ? String(service.price).replace(/[^0-9]/g, "") : "",
     );
-    setDurationInput(service.duration || "");
+    const rawDuration = service.duration_minutes ?? service.duration ?? "";
+    setDurationInput(String(rawDuration).replace(/[^0-9]/g, ""));
     setIconInput(service.icon || "content_cut");
     setBadgeInput(service.badge || "");
     setSubView("form");
@@ -68,46 +79,73 @@ function ManageServices({ services, setServices, onOpenMobileMenu }) {
 
   const handleSaveService = async (e) => {
     e.preventDefault();
-    if (!nameInput || !priceInput) return;
+    if (!nameInput.trim() || !priceInput) {
+      alert("Nama servis dan harga wajib diisi.");
+      return;
+    }
 
     const payload = {
-      name: nameInput,
-      price: `Rp ${Number(priceInput).toLocaleString("id-ID")}`,
-      duration: durationInput || "45 min",
+      name: nameInput.trim(),
+      price: Number(priceInput),
+      duration_minutes: Number(durationInput) || 45,
       icon: iconInput,
-      badge: badgeInput,
+      badge: badgeInput.trim() || null,
     };
+
+    setIsSaving(true);
     try {
       if (editingId) {
-        setServices(
-          services.map((s) => (s.id === editingId ? { ...s, ...payload } : s)),
-        );
+        // Ubah ke /admin/services/${editingId} (ganti "PUT" ke "PATCH" jika route backend pakai PATCH)
+        await api(`/admin/services/${editingId}`, {
+          method: "PUT",
+          body: payload,
+        });
       } else {
-        setServices([...services, { id: Date.now(), ...payload }]);
+        // Ubah ke /admin/services
+        await api("/admin/services", {
+          method: "POST",
+          body: payload,
+        });
       }
+
+      await fetchServices();
+      resetForm();
       setSubView("main");
     } catch (error) {
-      alert("Gagal Menyimpan data ke database");
+      console.error("Gagal menyimpan layanan:", error);
+      alert(error?.message || "Gagal menyimpan data ke database.");
+    } finally {
+      setIsSaving(false);
     }
   };
 
   const handleDeleteService = async () => {
-    if (window.confirm("Yakin ingin menghapus layanan ini?")) {
-      try {
-        await api(`/services/${editingId}`, { method: "DELETE" });
-        setSubView("main");
-      } catch (error) {
-        alert("gagal menghapus data dari database");
-      }
+    if (!editingId) return;
+    if (!window.confirm("Yakin ingin menghapus layanan ini?")) return;
+
+    setIsSaving(true);
+    try {
+      // Ubah ke /admin/services/${editingId}
+      await api(`/admin/services/${editingId}`, { method: "DELETE" });
+      setServices((prev) => prev.filter((s) => s.id !== editingId));
+      setSubView("main");
+    } catch (error) {
+      console.error("Gagal menghapus layanan:", error);
+      alert(error?.message || "Gagal menghapus data dari database.");
+    } finally {
+      setIsSaving(false);
     }
   };
 
+  const serviceList = Array.isArray(services) ? services : [];
+
   return (
     <div className="w-full max-w-2xl mx-auto">
-      {/* 1. HEADER (Ditulis 1x saja, tombol kiri menyesuaikan tampilan) */}
+      {/* HEADER */}
       <div className="flex justify-between items-center mb-6">
         {subView === "form" ? (
           <button
+            type="button"
             onClick={() => setSubView("main")}
             className="w-10 h-10 bg-[#2A2A2A] rounded-full flex items-center justify-center border border-white/5 text-zinc-300 hover:text-white cursor-pointer"
           >
@@ -115,6 +153,7 @@ function ManageServices({ services, setServices, onOpenMobileMenu }) {
           </button>
         ) : (
           <button
+            type="button"
             onClick={onOpenMobileMenu}
             className="md:hidden w-12 h-12 bg-[#2A2A2A] rounded-full flex items-center justify-center border border-white/5"
           >
@@ -141,16 +180,15 @@ function ManageServices({ services, setServices, onOpenMobileMenu }) {
             : "Tambah Services"}
       </h1>
 
-      {/* 2. TAMPILAN UTAMA (LIST SERVIS & MENU) */}
+      {/* TAMPILAN UTAMA (LIST SERVIS & MENU) */}
       {subView === "main" && (
         <div className="space-y-6">
-          {services.map((item) => (
+          {serviceList.map((item) => (
             <div
               key={item.id}
               className="bg-[#242424] p-4 rounded-2xl border border-white/5 flex items-start justify-between gap-3"
             >
               <div className="min-w-0">
-                {/* Nama + Badge dalam satu baris, badge nggak pernah mengecil */}
                 <div className="flex items-center gap-2 flex-wrap">
                   <h3 className="font-bold text-white text-sm truncate">
                     {item.name}
@@ -163,14 +201,17 @@ function ManageServices({ services, setServices, onOpenMobileMenu }) {
                 </div>
 
                 <p className="text-xs text-zinc-400 mt-1">
-                  • {item.duration || "45 min"}
+                  {item.duration_minutes
+                    ? `${item.duration_minutes} min`
+                    : item.duration || "45 min"}
                 </p>
                 <p className="text-xs font-bold text-[#E7B481] mt-1">
-                  {item.price}
+                  {formatRupiah(item.price)}
                 </p>
               </div>
 
               <button
+                type="button"
                 onClick={() => handleOpenEditForm(item)}
                 className="shrink-0 bg-zinc-700/50 hover:bg-zinc-700 text-zinc-300 px-4 py-1.5 rounded-lg text-xs font-bold transition-all border border-white/10 cursor-pointer"
               >
@@ -181,6 +222,7 @@ function ManageServices({ services, setServices, onOpenMobileMenu }) {
 
           <div className="space-y-3">
             <button
+              type="button"
               onClick={handleOpenAddForm}
               className="w-full bg-[#1A1A1A] p-5 rounded-2xl border border-white/5 flex justify-between items-center hover:border-white/20 transition-all text-left cursor-pointer"
             >
@@ -196,35 +238,11 @@ function ManageServices({ services, setServices, onOpenMobileMenu }) {
                 add
               </span>
             </button>
-
-            {/* <div className="bg-[#1A1A1A] p-5 rounded-2xl border border-white/5 flex justify-between items-center">
-              <div>
-                <h3 className="font-bold text-white text-sm">
-                  Notifikasi WhatsApp
-                </h3>
-                <p className="text-xs text-zinc-400 mt-1">
-                  Kirim update reservasi ke pengelola
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setWaNotif(!waNotif)}
-                className={`w-12 h-6 flex items-center rounded-full p-1 transition-colors cursor-pointer ${
-                  waNotif ? "bg-emerald-500" : "bg-zinc-700"
-                }`}
-              >
-                <div
-                  className={`bg-white w-4 h-4 rounded-full shadow-md transform transition-transform ${
-                    waNotif ? "translate-x-6" : "translate-x-0"
-                  }`}
-                />
-              </button>
-            </div> */}
           </div>
         </div>
       )}
 
-      {/* 3. TAMPILAN FORM (TAMBAH / EDIT) */}
+      {/* TAMPILAN FORM (TAMBAH / EDIT) */}
       {subView === "form" && (
         <form
           onSubmit={handleSaveService}
@@ -236,6 +254,8 @@ function ManageServices({ services, setServices, onOpenMobileMenu }) {
             placeholder="Contoh: Paket Kombo (Cut + Spa)"
             value={nameInput}
             onChange={(e) => setNameInput(e.target.value)}
+            required
+            disabled={isSaving}
           />
 
           <InputField
@@ -245,17 +265,20 @@ function ManageServices({ services, setServices, onOpenMobileMenu }) {
             placeholder="Contoh: 85000"
             value={priceInput}
             onChange={(e) => setPriceInput(e.target.value)}
+            required
+            disabled={isSaving}
           />
 
           <InputField
-            label="Durasi Waktu"
+            label="Durasi Waktu (Menit)"
             name="duration"
-            placeholder="Contoh: 45 min"
+            type="number"
+            placeholder="Contoh: 45"
             value={durationInput}
             onChange={(e) => setDurationInput(e.target.value)}
+            disabled={isSaving}
           />
 
-          {/* Select ikon tetap seperti sebelumnya, tidak dipecah */}
           <div>
             <label className="block text-[11px] font-semibold text-[#E7B481] uppercase tracking-wider mb-2">
               Ikon
@@ -265,6 +288,7 @@ function ManageServices({ services, setServices, onOpenMobileMenu }) {
                 <button
                   type="button"
                   key={opt.value}
+                  disabled={isSaving}
                   onClick={() => setIconInput(opt.value)}
                   className={`flex flex-col items-center gap-1 py-3 rounded-xl border transition-all cursor-pointer ${
                     iconInput === opt.value
@@ -287,23 +311,30 @@ function ManageServices({ services, setServices, onOpenMobileMenu }) {
             placeholder="Contoh: Best Seller"
             value={badgeInput}
             onChange={(e) => setBadgeInput(e.target.value)}
+            disabled={isSaving}
           />
 
           <div className="flex gap-3 pt-2">
             {editingId && (
               <button
                 type="button"
+                disabled={isSaving}
                 onClick={handleDeleteService}
-                className="bg-red-500/10 text-red-500 font-bold py-3.5 px-5 rounded-2xl hover:bg-red-500/20 transition-all text-sm border border-red-500/20 cursor-pointer"
+                className="bg-red-500/10 text-red-500 font-bold py-3.5 px-5 rounded-2xl hover:bg-red-500/20 transition-all text-sm border border-red-500/20 cursor-pointer disabled:opacity-50"
               >
                 Hapus
               </button>
             )}
             <button
               type="submit"
-              className="flex-1 bg-[#E7B481] text-black font-bold py-3.5 rounded-2xl hover:bg-[#d4a270] transition-all text-sm cursor-pointer"
+              disabled={isSaving}
+              className="flex-1 bg-[#E7B481] text-black font-bold py-3.5 rounded-2xl hover:bg-[#d4a270] transition-all text-sm cursor-pointer disabled:opacity-50"
             >
-              {editingId ? "Simpan Perubahan" : "+ Tambah Paket"}
+              {isSaving
+                ? "Menyimpan..."
+                : editingId
+                  ? "Simpan Perubahan"
+                  : "+ Tambah Paket"}
             </button>
           </div>
         </form>

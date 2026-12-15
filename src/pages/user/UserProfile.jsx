@@ -1,113 +1,24 @@
-import React, { useState, useEffect } from "react";
-import { api } from "../../services/api"; // Sesuaikan path jika berbeda
+import React from "react";
+import { useUserProfile } from "../../hooks/useUserProfile";
 import { BackButton } from "../../components/ui/BackButton";
 
 export function UserProfile({ onBack, onLogout, onViewDetails }) {
-  const [userName, setUserName] = useState("User");
-  const [userInitial, setUserInitial] = useState("U");
-
-  const [reservations, setReservations] = useState([]);
-  const [isLoading, setIsLoading] = useState(true);
-  const [activeTab, setActiveTab] = useState("All bookings");
-
-  // 1. Fetch & Auto-Refresh Status (Polling 10s)
-  const fetchMyReservations = async () => {
-    try {
-      const response = await api("/my-reservations");
-      const resData = response?.data?.data || response?.data || response;
-      setReservations(Array.isArray(resData) ? resData : []);
-    } catch (error) {
-      console.error("Gagal mengambil riwayat pesanan:", error);
-      setReservations([]);
-    } finally {
-      setIsLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    const storedUser = localStorage.getItem("user");
-    if (storedUser) {
-      try {
-        const parsedUser = JSON.parse(storedUser);
-        const name = parsedUser.name || "User";
-        setUserName(name);
-        setUserInitial(name.substring(0, 1).toUpperCase());
-      } catch (error) {
-        console.error("Gagal membaca data user");
-      }
-    }
-
-    fetchMyReservations();
-  }, []);
-
-  // 2. Handler Pembatalan Reservasi
-  const handleCancelReservation = async (reservationId) => {
-    if (!window.confirm("Apakah Anda yakin ingin membatalkan reservasi ini?"))
-      return;
-
-    try {
-      await api(`/reservations/${reservationId}`, {
-        method: "PUT", // Diubah menjadi PUT mengikuti standar dokumen backend sebelumnya
-        body: { status: "Cancelled" },
-      });
-      alert("Reservasi berhasil dibatalkan.");
-      fetchMyReservations();
-    } catch (error) {
-      alert(`Gagal membatalkan: ${error.message}`);
-    }
-  };
-
-  // 3. Handler View details -> lempar objek reservasi ke App
-  const handleViewDetails = (item) => {
-    if (!onViewDetails) {
-      console.warn("onViewDetails belum di-wire di App.jsx");
-      return;
-    }
-    onViewDetails(item);
-  };
-
-  // Helper pemformatan
-  const formatRupiah = (angka) => {
-    return new Intl.NumberFormat("id-ID", {
-      style: "currency",
-      currency: "IDR",
-      maximumFractionDigits: 0,
-    }).format(angka || 0);
-  };
-
-  const formatTime = (timeStr) => {
-    return timeStr ? timeStr.slice(0, 5) : "";
-  };
-
-  const reservationsList = Array.isArray(reservations) ? reservations : [];
-
-  // ponytail: backend nggak pernah nulis status "Completed", jadi diturunkan dari jadwal.
-  // Ceiling: reservasi Confirmed yang lewat & nggak dibayar ikut dianggap Completed.
-  // Upgrade: cron/endpoint yang benar-benar set status Completed kalau perlu akurat.
-  const isPastBooking = (item) => {
-    const raw = `${item.booking_date || ""}T${(item.booking_time || "00:00").slice(0, 5)}`;
-    const when = new Date(raw);
-    return !Number.isNaN(when.getTime()) && when < new Date();
-  };
-
-  const viewStatus = (item) => {
-    const st = item.status || "";
-    if (st === "Pending" || st === "Cancelled" || st === "Canceled") return st;
-    if (st === "Completed") return "Completed";
-    if (st === "Confirmed") return isPastBooking(item) ? "Completed" : st;
-    return st;
-  };
-
-  // Filter logika berdasarkan tab yang aktif
-  const filteredBookings = reservationsList.filter((item) => {
-    if (activeTab === "All bookings") return true;
-    if (activeTab === "Upcoming") return viewStatus(item) === "Confirmed";
-    if (activeTab === "Completed") return viewStatus(item) === "Completed";
-    if (activeTab === "Pending") return viewStatus(item) === "Pending";
-    return true;
-  });
-
-  const tabs = ["Semua bookings", "Berikutnya", "Selesai", "Menunggu"];
+  const {
+    userName,
+    userInitial,
+    reservations,
+    filteredBookings,
+    isLoading,
+    activeTab,
+    setActiveTab,
+    tabs,
+    viewStatus,
+    formatRupiah,
+    formatTime,
+    handleCancelReservation,
+    handleViewDetails,
+    fetchMyReservations,
+  } = useUserProfile(onViewDetails);
 
   return (
     <div className="min-h-screen bg-[#0A0A0A] text-white font-sans pb-10">
@@ -129,7 +40,7 @@ export function UserProfile({ onBack, onLogout, onViewDetails }) {
         <div>
           <h1 className="text-3xl md:text-4xl font-bold mb-2">Profile</h1>
           <p className="text-sm text-zinc-400">
-            Akun Anda siap untuk kunjungan berikutnya.
+            your account ready for your next visit.
           </p>
         </div>
 
@@ -147,7 +58,7 @@ export function UserProfile({ onBack, onLogout, onViewDetails }) {
                 {userName}
               </h2>
               <p className="text-sm text-zinc-400 mb-8 text-center">
-                Member sejak 2026
+                Member since 2026
               </p>
 
               <div className="bg-[#0F0F0F] rounded-2xl p-4 border border-white/5 mb-6">
@@ -171,8 +82,8 @@ export function UserProfile({ onBack, onLogout, onViewDetails }) {
                 Booking history
               </h2>
               <p className="text-sm text-zinc-400">
-                Lihat riwayat janji temu, pantau jadwal kunjungan mendatang, dan
-                kelola pesanan yang sudah selesai di satu tempat.
+                Review your past appointments, track upcoming visits, and manage
+                completed bookings from one place.
               </p>
             </div>
 
@@ -241,6 +152,16 @@ export function UserProfile({ onBack, onLogout, onViewDetails }) {
                               item.total_price || item.service?.price,
                             )}
                           </p>
+                          {item.booking_code && (
+                            <p className="text-[10px] font-mono text-zinc-500 mt-1">
+                              {item.booking_code}
+                            </p>
+                          )}
+                          {item.cancellation_reason && (
+                            <p className="text-[10px] text-red-400/80 mt-1">
+                              Dibatalkan: {item.cancellation_reason}
+                            </p>
+                          )}
                         </div>
                         {viewStatus(item) && (
                           <span
@@ -260,17 +181,20 @@ export function UserProfile({ onBack, onLogout, onViewDetails }) {
                       </div>
 
                       <div className="flex items-center gap-2 md:gap-3 mt-2">
-                        <button
-                          onClick={() => handleViewDetails(item)}
-                          className="bg-[#E7B481] text-black text-xs font-bold px-4 py-2 md:px-5 md:py-2.5 rounded-xl hover:bg-[#D4A37A] transition-all flex-1 md:flex-none cursor-pointer"
-                        >
-                          View details
-                        </button>
+                        {viewStatus(item) !== "Cancelled" &&
+                          viewStatus(item) !== "Completed" && (
+                            <button
+                              onClick={() => handleViewDetails(item)}
+                              className="bg-[#E7B481] text-black text-xs font-bold px-4 py-2 md:px-5 md:py-2.5 rounded-xl hover:bg-[#D4A37A] transition-all flex-1 md:flex-none cursor-pointer"
+                            >
+                              View details
+                            </button>
+                          )}
 
                         {(viewStatus(item) === "Pending" ||
                           viewStatus(item) === "Confirmed") && (
                           <button
-                            onClick={() => handleCancelReservation(item.id)}
+                            onClick={() => handleCancelReservation(item)}
                             className="bg-transparent text-white text-xs font-bold px-4 py-2 md:px-5 md:py-2.5 rounded-xl border border-white/10 hover:bg-red-500/10 hover:text-red-400 hover:border-red-500/20 transition-all flex-1 md:flex-none cursor-pointer"
                           >
                             Cancel

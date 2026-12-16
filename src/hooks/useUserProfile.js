@@ -1,13 +1,18 @@
 import { useState, useEffect } from "react";
+import { useLocation } from "react-router-dom";
 import { api } from "../services/api";
 
 export function useUserProfile(onViewDetails) {
+  const location = useLocation();
+
   const [userName, setUserName] = useState("User");
   const [userInitial, setUserInitial] = useState("U");
 
   const [reservations, setReservations] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
-  const [activeTab, setActiveTab] = useState("All bookings");
+  const [activeTab, setActiveTab] = useState(
+    location.state?.activeTab || "All bookings",
+  );
 
   // 1. Fetch riwayat reservasi
   const fetchMyReservations = async () => {
@@ -38,6 +43,12 @@ export function useUserProfile(onViewDetails) {
 
     fetchMyReservations();
   }, []);
+
+  useEffect(() => {
+    if (location.state?.activeTab) {
+      setActiveTab(location.state.activeTab);
+    }
+  }, [location.state]);
 
   // 2. Handler Pembatalan Reservasi
   const handleCancelReservation = async (item) => {
@@ -127,8 +138,13 @@ export function useUserProfile(onViewDetails) {
 
   // Filter logika berdasarkan tab yang aktif
   const filteredBookings = reservationsList.filter((item) => {
+    const status = viewStatus(item);
     if (activeTab === "All bookings") return true;
-    if (activeTab === "Upcoming") return viewStatus(item) === "Confirmed";
+    if (activeTab === "Upcoming") {
+      return (
+        status === "Confirmed" || (status === "Pending" && !isPastBooking(item))
+      );
+    }
     if (activeTab === "Completed") return viewStatus(item) === "Completed";
     if (activeTab === "Pending") return viewStatus(item) === "Pending";
     if (activeTab === "Cancelled") return viewStatus(item) === "Cancelled";

@@ -64,13 +64,13 @@ export default function ResetPassword({ onDone }) {
         />
         {error && <p className="text-xs text-red-400">{error}</p>}
 
-        <ButtonSubmit
+        <ButtonConfirm
           type="submit"
           disabled={loading}
           className="w-full py-4 uppercase tracking-wider text-sm"
         >
           {loading ? "Menyimpan..." : "Simpan Password Baru"}
-        </ButtonSubmit>
+        </ButtonConfirm>
       </form>
     </div>
   );

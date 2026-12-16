@@ -1,35 +1,8 @@
-import { useState, useEffect, useRef } from "react";
-import { api } from "../services/api";
+import { useRef } from "react";
 
 export function useReservasi() {
   const scrollRef = useRef(null);
   const dragState = useRef({ isDown: false, startX: 0, scrollLeft: 0 });
-
-  const [upcomingVisit, setUpcomingVisit] = useState(null);
-  const [isLoadingVisit, setIsLoadingVisit] = useState(true);
-
-  // Taruh di luar useEffect agar bisa diakses oleh return
-  const fetchUpcomingVisit = async () => {
-    try {
-      setIsLoadingVisit(true);
-      const res = await api("/my-reservations");
-      const daftarReservasi = res?.data?.data || [];
-
-      const reservasiAktif = daftarReservasi.find(
-        (item) => item.status === "Pending" || item.status === "Confirmed",
-      );
-
-      setUpcomingVisit(reservasiAktif || null);
-    } catch (error) {
-      console.error("Gagal mengambil data reservasi aktif:", error);
-    } finally {
-      setIsLoadingVisit(false);
-    }
-  };
-
-  useEffect(() => {
-    fetchUpcomingVisit();
-  }, []);
 
   const handleMouseDown = (e) => {
     if (!scrollRef.current) return;
@@ -59,9 +32,6 @@ export function useReservasi() {
 
   return {
     scrollRef,
-    upcomingVisit,
-    isLoadingVisit,
-    fetchUpcomingVisit,
     handleMouseDown,
     handleMouseLeave,
     handleMouseUp,

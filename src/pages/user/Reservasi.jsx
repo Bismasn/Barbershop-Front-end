@@ -1,16 +1,20 @@
 import React from "react";
-import UpcomingVisitCard from "../../components/card/UpComingVisitCard";
 import { BackButton } from "../../components/ui/BackButton";
 import { PromoBanner } from "../../components/ui/PromoBanner";
 import ServiceCard from "../../components/card/ServiceCard";
 import StylistCard from "../../components/card/StylistCard";
 import { useReservasi } from "../../hooks/useReservasi";
+import UpComingVisitCard from "../../components/card/UpComingVisitCard";
 
-function Reservasi({ onBack, services, onNavigate }) {
+function Reservasi({
+  onBack,
+  services,
+  onNavigate,
+  upcomingVisit,
+  onViewDetails,
+}) {
   const {
     scrollRef,
-    upcomingVisit,
-    isLoadingVisit,
     handleMouseDown,
     handleMouseLeave,
     handleMouseUp,
@@ -126,8 +130,9 @@ function Reservasi({ onBack, services, onNavigate }) {
             </div>
             {/* UPCOMING APPOINTMENT CARD SECTION */}
             {/* Panggil komponen dan masukkan data dinamis jika ada */}
-            <UpcomingVisitCard
-              onViewDetails={() => console.log("Buka modal detail")}
+            <UpComingVisitCard
+              booking={upcomingVisit}
+              onViewDetails={onViewDetails}
             />
           </div>
         </div>

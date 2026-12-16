@@ -67,6 +67,14 @@ function App() {
   const [bookingInfo, setBookingInfo] = useState(null);
   const [services, setServices] = useState([]);
   const [activeReservationId, setActiveReservationId] = useState(null);
+  const [upcomingVisit, setUpcomingVisit] = useState(() => {
+    try {
+      const saved = sessionStorage.getItem("upcoming_visit");
+      return saved ? JSON.parse(saved) : null;
+    } catch {
+      return null;
+    }
+  });
 
   const handleNavigate = (page) => {
     if (page === "home") return navigate("/");
@@ -90,9 +98,7 @@ function App() {
             navigate("/admin/dashboard", { replace: true });
           }
         } else {
-          if (
-            ["/", "/login", "/signup", "/register"].includes(location.pathname)
-          ) {
+          if (["/login", "/signup", "/register"].includes(location.pathname)) {
             navigate("/reservasi", { replace: true });
           }
         }
@@ -131,8 +137,56 @@ function App() {
     fetchServices();
   }, []);
 
+  const refreshUpcomingVisit = async () => {
+    try {
+      const response = await api("/my-reservations");
+      const resData = response?.data?.data || response?.data || response;
+      const list = Array.isArray(resData) ? resData : [];
+
+      const upcomingList = list
+        .filter((item) => {
+          const st = (item.status || "").toLowerCase();
+          if (st !== "confirmed" && st !== "pending") return false;
+
+          const dateOnly = (item.booking_date || "").slice(0, 10);
+          const timeOnly = (item.booking_time || "23:59").slice(0, 5);
+          const when = new Date(`${dateOnly}T${timeOnly}`);
+
+          return Number.isNaN(when.getTime()) || when >= new Date();
+        })
+        .sort((a, b) => {
+          const dateA = new Date(
+            `${(a.booking_date || "").slice(0, 10)}T${(a.booking_time || "00:00").slice(0, 5)}`,
+          );
+          const dateB = new Date(
+            `${(b.booking_date || "").slice(0, 10)}T${(b.booking_time || "00:00").slice(0, 5)}`,
+          );
+          return dateA - dateB;
+        });
+      const nearest = upcomingList[0] || null;
+      setUpcomingVisit(nearest);
+
+      if (nearest) {
+        sessionStorage.setItem("upcoming_visit", JSON.stringify(nearest));
+      } else {
+        sessionStorage.removeItem("upcoming_visit");
+      }
+    } catch (error) {
+      console.error("Gagal memuat upcoming appointment:", error);
+    }
+  };
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      refreshUpcomingVisit();
+    }, 150);
+    return () => clearTimeout(timer);
+  }, []);
+
   const handleLogout = () => {
     clearSession();
+    sessionStorage.removeItem("upcoming_visit");
+    setUpcomingVisit(null);
     setUserRole(null);
     navigate("/", { replace: true });
   };
@@ -173,6 +227,7 @@ function App() {
               if (role === "admin") {
                 navigate("/admin/dashboard", { replace: true });
               } else {
+                refreshUpcomingVisit();
                 navigate("/reservasi", { replace: true });
               }
             }}
@@ -230,8 +285,12 @@ function App() {
         element={
           <RequireAuth>
             <Reservasi
-              services={services}
               onBack={() => navigate("/")}
+              services={services}
+              upcomingVisit={upcomingVisit}
+              onViewDetails={() =>
+                navigate("/profile", { state: { activeTab: "Upcoming" } })
+              }
               onNavigate={(page, serviceData) => {
                 if (serviceData) setSelectedService(serviceData);
                 handleNavigate(page);
@@ -265,13 +324,14 @@ function App() {
               service={selectedService}
               bookingData={bookingInfo}
               onBack={() => {
-                setActiveReservationId(null);
                 navigate(-1);
+                setActiveReservationId(null);
               }}
               onConfirmSuccess={() => {
                 setActiveReservationId(null);
                 setSelectedService(null);
                 setBookingInfo(null);
+                refreshUpcomingVisit();
                 navigate("/reservasi");
               }}
               onGoToHistory={() => {

@@ -1,5 +1,4 @@
 import React from "react";
-import UserProfile from "../../pages/user/UserProfile";
 
 export default function UpComingVisitCard({ booking, onViewDetails }) {
   if (!booking) {

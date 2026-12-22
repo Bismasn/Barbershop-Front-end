@@ -73,7 +73,7 @@ function ServiceCard({ service, onSelect }) {
           Rp {Number(service?.price || 0).toLocaleString("id-ID")}
         </span>
         <span className="text-xs text-zinc-500 font-medium">
-          {service?.duration || "30 Min"}
+          {service?.duration}
         </span>
       </div>
     </div>

@@ -1,4 +1,5 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useMemo } from "react";
+import MonthlySalesChart from "./AdminGrafik";
 import { useParams, useNavigate } from "react-router-dom";
 import NavbarAdmin from "../../components/common/NavbarAdmin";
 import ManageServices from "./ManageServices";
@@ -6,7 +7,6 @@ import Riwayat from "./AdminHistory";
 import { api } from "../../services/api";
 import ManageReservasi from "./ManageReservasi";
 
-// Pemetaan nama menu (sesuaikan key-nya dengan yang ada di NavbarAdmin) -> URL slug
 const SECTION_PATH = {
   Dashboard: "dashboard",
   Reservasi: "reservasi",
@@ -19,7 +19,47 @@ function AdminDashboard({ services, setServices, onLogout }) {
   const navigateUrl = useNavigate();
   const [isLoading, setIsLoading] = useState(false);
   const [reservations, setReservations] = useState([]);
+  const [allReservations, setAllReservations] = useState([]);
 
+  // Di dalam komponen AdminDashboard:
+  const selectedYear = new Date().getFullYear();
+
+  const monthlySales = useMemo(() => {
+    const totals = Array.from({ length: 12 }, (_, i) => ({
+      month: i + 1,
+      total: 0,
+    }));
+
+    allReservations.forEach((item) => {
+      const payStatus = String(item.payment_status || "").toLowerCase();
+      const resStatus = String(item.status || "").toLowerCase();
+
+      const isPaid = payStatus === "paid" && resStatus !== "cancelled";
+
+      if (!isPaid) return;
+
+      const rawDate = String(
+        item.booking_date || item.date || item.created_at || "",
+      ).slice(0, 10);
+      const [yearStr, monthStr] = rawDate.split("-");
+      const year = Number(yearStr);
+      const month = Number(monthStr);
+
+      if (year !== selectedYear || month < 1 || month > 12) return;
+
+      const price = Number(
+        item.total_price ??
+          item.price ??
+          item.amount ??
+          item.service?.price ??
+          0,
+      );
+      totals[month - 1].total += price;
+    });
+
+    return totals;
+  }, [allReservations, selectedYear]);
+  // Pemetaan nama menu (sesuaikan key-nya dengan yang ada di NavbarAdmin) -> URL slug
   const activeMenu =
     Object.keys(SECTION_PATH).find((k) => SECTION_PATH[k] === section) ||
     "Dashboard";
@@ -41,13 +81,30 @@ function AdminDashboard({ services, setServices, onLogout }) {
       setIsLoading(true);
       const res = await api("/admin/dashboard");
       const d = res?.data || {};
-      // data.today.reservations = daftar reservasi hari ini
       setReservations(d.today?.reservations || []);
 
       setStats({
         totalReservations: d.total_reservations ?? 0,
         totalSales: Number(d.total_sales) || 0,
       });
+
+      // 2. Ambil semua reservasi untuk grafik bulanan
+      // (Sesuaikan endpoint jika di ManageReservasi/AdminHistory pakai URL lain)
+      const first = await api("/admin/reservations");
+      const b = first?.data ?? first;
+      let list = [];
+      if (Array.isArray(b)) {
+        list = b;
+      } else {
+        list = [...(b?.data || [])];
+        for (let p = 2; p <= (b?.last_page || 1); p++) {
+          const r = await api(`/admin/reservations?page=${p}`);
+          const rb = r?.data ?? r;
+          list.push(...(Array.isArray(rb) ? rb : rb?.data || []));
+        }
+      }
+      console.log("rows:", list.length, "last_page:", b?.last_page);
+      setAllReservations(list);
     } catch (error) {
       console.error("Gagal memuat data admin:", error.message);
     } finally {
@@ -62,16 +119,22 @@ function AdminDashboard({ services, setServices, onLogout }) {
   // 2. FUNGSI MERUBAH STATUS RESERVASI (KONFIRMASI / SELESAI)
   const handleActionClick = async (id, currentAction) => {
     try {
-      // Tentukan status baru berdasarkan tombol yang diklik
       const newStatus =
         currentAction === "Konfirmasi" ? "Confirmed" : "Completed";
 
-      await api(`/admin/reservations/`, {
-        method: "PATCH",
+      // langkah 1: kalau mau Completed, tandai Paid dulu
+      if (newStatus === "Completed") {
+        await api(`/admin/reservations/${id}`, {
+          method: "PUT",
+          body: { payment_status: "Paid" },
+        });
+      }
+      // langkah 2: update status
+      await api(`/admin/reservations/${id}`, {
+        method: "PUT",
         body: { status: newStatus },
       });
 
-      // Reload data setelah berhasil diperbarui
       fetchDashboardData();
     } catch (error) {
       alert(`Gagal memperbarui status: ${error.message}`);
@@ -150,6 +213,7 @@ function AdminDashboard({ services, setServices, onLogout }) {
                     </span>
                   </div>
                 </div>
+
                 <h2 className="text-5xl font-bold text-white mb-6">
                   {stats?.totalReservations ?? reservations.length}
                 </h2>
@@ -184,6 +248,7 @@ function AdminDashboard({ services, setServices, onLogout }) {
               </div>
             </section>
 
+            <MonthlySalesChart data={monthlySales} year={selectedYear} />
             {/* Section Daftar Reservasi */}
             <section>
               <div className="flex justify-between items-center mb-6">
